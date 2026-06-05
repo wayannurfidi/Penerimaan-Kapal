@@ -334,6 +334,26 @@ function mapShipObject(obj, _keys){
   const produkRaw = get('produk','jenisMuatan','jenismuatan','jenis_muatan','product','namaproduk');
   const doQty = parseFloat(get('qtydo','qty_do','do','kuantumdo')) || qty;
 
+  // Jika API sudah mengirim array products yang valid, gunakan langsung
+  // dengan normalisasi field (API pakai 'nama', 'do', 'gr', 'muatan')
+  let products;
+  const rawProds = obj.products;
+  if(Array.isArray(rawProds) && rawProds.length > 0){
+    products = rawProds.map(p => ({
+      nama:   p.nama   || p.name    || p.produk  || p.product || 'Muatan',
+      do:     parseFloat(p.do      || p.qty_do   || p.kuantumdo || p.do_qty || 0) || 0,
+      gr:     parseFloat(p.gr      || p.qty_gr   || p.kuantumgr || p.gr_qty || 0) || 0,
+      muatan: p.muatan || p.type    || p.jenis    || '',
+    }));
+  } else {
+    products = [{
+      nama:   produkRaw || get('kodeproduk','kode_produk') || 'Muatan',
+      do:     doQty,
+      gr,
+      muatan: get('jenismuatan','jenis_muatan','muatan','type') || '',
+    }];
+  }
+
   return {
     id: name.replace(/\s+/g,'_').toLowerCase(),
     name,
@@ -346,12 +366,7 @@ function mapShipObject(obj, _keys){
     voyage:     parseInt(get('voyage','voyageke','jumlahvoyage'))||1,
     status, sandar, qty, gr,
     sisa: Math.max(0, sisa),
-    products:[{
-      nama: produkRaw || get('kodeproduk','kode_produk') || 'Muatan',
-      do: doQty,
-      gr,
-      muatan: get('jenismuatan','jenis_muatan','muatan','type')||''
-    }]
+    products,
   };
 }
 
@@ -443,17 +458,23 @@ function buildCard(s, idx){
   const isOpen = openCards[s.id];
   const sisa = s.sisa != null ? s.sisa : Math.max(0, (s.qty||0)-(s.gr||0));
 
-  const prods = s.products.map(pr=>{
-    const pp = pct(pr.gr, pr.do);
-    const prodSisa = Math.max(0,(pr.do||0)-(pr.gr||0));
+  const prodList = (s.products && s.products.length > 0)
+    ? s.products
+    : [{nama: s.muatan || 'Muatan', do: s.qty, gr: s.gr, muatan: s.muatan || ''}];
+
+  const prods = prodList.map(pr=>{
+    const prDo  = parseFloat(pr.do)  || 0;
+    const prGr  = parseFloat(pr.gr)  || 0;
+    const pp = pct(prGr, prDo);
+    const prodSisa = Math.max(0, prDo - prGr);
     return `<div class="prod-item">
       <div>
         <div class="prod-name">${pr.nama||'Muatan'}</div>
         <div class="prod-type">${pr.muatan||''}</div>
       </div>
       <div class="prod-right">
-        <div class="prod-do">${fmtN(pr.do)} ton</div>
-        <div class="prod-gr">GR: ${fmtN(pr.gr)} ton</div>
+        <div class="prod-do">${fmtN(prDo)} ton</div>
+        <div class="prod-gr">GR: ${fmtN(prGr)} ton</div>
         ${prodSisa>0.01?`<div class="prod-sisa" style="color:var(--amber)">Sisa: ${fmtN(prodSisa)} ton</div>`:''}
         <div class="prod-pbar"><div class="prod-pfill" style="width:${pp}%;background:${fillColor(pp)}"></div></div>
       </div>
