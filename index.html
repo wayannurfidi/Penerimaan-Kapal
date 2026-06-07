@@ -1,1889 +1,874 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Rekap Data Distribusi Pupuk</title>
+<title>Dashboard Penerimaan Kapal — Lampung</title>
+<!-- SheetJS untuk export Excel -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<!-- jsPDF + autoTable untuk export PDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <style>
   :root {
-    --bg: #0f1117;
-    --surface: #161b27;
-    --surface2: #1e2535;
-    --border: #2a3347;
-    --accent: #00d4aa;
-    --accent2: #ff6b35;
-    --accent3: #4d9fff;
-    --text: #e8edf5;
-    --text-dim: #7a8ba8;
-    --text-muted: #4a5568;
-    --success: #00c87a;
-    --warning: #f5a623;
-    --danger: #ff4757;
-    --radius: 8px;
-  }
-
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-
-  body {
-    font-family: 'IBM Plex Sans', sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    overflow-x: hidden;
-  }
-
-  /* Grid background */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background-image: 
-      linear-gradient(rgba(0,212,170,0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(0,212,170,0.03) 1px, transparent 1px);
-    background-size: 40px 40px;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .container {
-    position: relative;
-    z-index: 1;
-    max-width: 1600px;
-    margin: 0 auto;
-    padding: 24px;
-  }
-
-  /* Header */
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 32px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .logo-area {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .logo-icon {
-    width: 42px;
-    height: 42px;
-    background: linear-gradient(135deg, var(--accent), var(--accent3));
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 20px;
-  }
-
-  .logo-text h1 {
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--text);
-    letter-spacing: -0.3px;
-  }
-
-  .logo-text p {
-    font-size: 11px;
-    color: var(--text-dim);
-    font-family: 'IBM Plex Mono', monospace;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-  }
-
-  .header-badge {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 14px;
-    background: rgba(0,212,170,0.1);
-    border: 1px solid rgba(0,212,170,0.3);
-    border-radius: 20px;
-    font-size: 12px;
-    color: var(--accent);
-    font-family: 'IBM Plex Mono', monospace;
-  }
-
-  .pulse {
-    width: 6px;
-    height: 6px;
-    background: var(--accent);
-    border-radius: 50%;
-    animation: pulse 2s infinite;
-  }
-
-  @keyframes pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.5; transform: scale(0.8); }
-  }
-
-  /* Upload Section */
-  .upload-section {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-    margin-bottom: 24px;
-  }
-
-  .upload-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 20px;
-    transition: all 0.2s;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .upload-card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 3px;
-    opacity: 0;
-    transition: opacity 0.3s;
-  }
-
-  .upload-card.stok::before { background: linear-gradient(90deg, var(--accent), var(--accent3)); }
-  .upload-card.sto::before { background: linear-gradient(90deg, var(--accent2), var(--warning)); }
-  .upload-card.so::before { background: linear-gradient(90deg, var(--accent3), var(--accent)); }
-
-  .upload-card.loaded::before { opacity: 1; }
-  .upload-card.loaded { border-color: transparent; }
-
-  .card-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 14px;
-  }
-
-  .card-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 16px;
-  }
-
-  .stok .card-icon { background: rgba(0,212,170,0.15); }
-  .sto .card-icon { background: rgba(255,107,53,0.15); }
-  .so .card-icon { background: rgba(77,159,255,0.15); }
-
-  .card-label {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text);
-  }
-
-  .card-sub {
-    font-size: 11px;
-    color: var(--text-dim);
-    font-family: 'IBM Plex Mono', monospace;
-  }
-
-  .upload-zone {
-    border: 1.5px dashed var(--border);
-    border-radius: 6px;
-    padding: 16px 12px;
-    text-align: center;
-    cursor: pointer;
-    transition: all 0.2s;
-    position: relative;
-  }
-
-  .upload-zone:hover, .upload-zone.dragover {
-    border-color: var(--accent);
-    background: rgba(0,212,170,0.05);
-  }
-
-  .upload-zone input[type="file"] {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    cursor: pointer;
-    width: 100%;
-    height: 100%;
-  }
-
-  .upload-zone .zone-icon { font-size: 22px; margin-bottom: 6px; }
-  .upload-zone .zone-text { font-size: 12px; color: var(--text-dim); }
-  .upload-zone .zone-hint { font-size: 10px; color: var(--text-muted); margin-top: 3px; font-family: 'IBM Plex Mono', monospace; }
-
-  .file-status {
-    display: none;
-    align-items: center;
-    gap: 8px;
-    margin-top: 10px;
-    padding: 8px 10px;
-    background: rgba(0,200,122,0.1);
-    border: 1px solid rgba(0,200,122,0.2);
-    border-radius: 6px;
-    font-size: 11px;
-    color: var(--success);
-    font-family: 'IBM Plex Mono', monospace;
-  }
-
-  .file-status.show { display: flex; }
-
-  /* Action Bar */
-  .action-bar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 24px;
-    flex-wrap: wrap;
-  }
-
-  .btn {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 20px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-    border: none;
-    font-family: 'IBM Plex Sans', sans-serif;
-  }
-
-  .btn-primary {
-    background: linear-gradient(135deg, var(--accent), #00b090);
-    color: #0f1117;
-  }
-
-  .btn-primary:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 20px rgba(0,212,170,0.3);
-  }
-
-  .btn-primary:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  .btn-secondary {
-    background: var(--surface2);
-    color: var(--text);
-    border: 1px solid var(--border);
-  }
-
-  .btn-secondary:hover { border-color: var(--accent3); color: var(--accent3); }
-
-  .btn-download {
-    background: linear-gradient(135deg, var(--accent3), #2a7de8);
-    color: white;
-  }
-
-  .btn-download:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 20px rgba(77,159,255,0.3);
-  }
-
-  .btn-download:disabled { opacity: 0.4; cursor: not-allowed; }
-
-  .separator { flex: 1; }
-
-  /* Stats Bar */
-  .stats-bar {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 12px;
-    margin-bottom: 24px;
-  }
-
-  .stat-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 16px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .stat-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 18px;
-    flex-shrink: 0;
-  }
-
-  .stat-val {
-    font-size: 22px;
-    font-weight: 700;
-    color: var(--text);
-    font-family: 'IBM Plex Mono', monospace;
-    line-height: 1;
-  }
-
-  .stat-label {
-    font-size: 11px;
-    color: var(--text-dim);
-    margin-top: 3px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-
-  /* Tabs */
-  .tabs {
-    display: flex;
-    gap: 4px;
-    margin-bottom: 0;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .tab-btn {
-    padding: 10px 20px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-dim);
-    cursor: pointer;
-    border: none;
-    background: transparent;
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
-    transition: all 0.2s;
-    font-family: 'IBM Plex Sans', sans-serif;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-  }
-
-  .tab-btn:hover { color: var(--text); }
-
-  .tab-btn.active {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
-  }
-
-  .tab-count {
-    background: var(--surface2);
-    border-radius: 10px;
-    padding: 1px 7px;
-    font-size: 10px;
-    font-family: 'IBM Plex Mono', monospace;
-  }
-
-  /* Filters */
-  .filter-bar {
-    display: flex;
-    gap: 10px;
-    padding: 14px 0;
-    flex-wrap: wrap;
-    align-items: center;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 0;
-  }
-
-  .filter-input {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 7px 12px;
-    font-size: 12px;
-    color: var(--text);
-    font-family: 'IBM Plex Sans', sans-serif;
-    outline: none;
-    transition: border-color 0.2s;
-  }
-
-  .filter-input:focus { border-color: var(--accent3); }
-
-  .filter-input::placeholder { color: var(--text-muted); }
-
-  select.filter-input { cursor: pointer; }
-
-  /* Table Section */
-  .table-wrapper {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
-  }
-
-  .table-scroll {
-    overflow-x: auto;
-    overflow-y: auto;
-    max-height: 520px;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
-  }
-
-  thead {
-    position: sticky;
-    top: 0;
-    z-index: 10;
-  }
-
-  th {
-    background: var(--surface2);
-    padding: 10px 12px;
-    text-align: left;
-    font-size: 10px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.7px;
-    color: var(--text-dim);
-    border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-    cursor: pointer;
-    user-select: none;
-    transition: color 0.2s;
-  }
-
-  th:hover { color: var(--accent); }
-
-  th.sort-asc::after { content: ' ↑'; color: var(--accent); }
-  th.sort-desc::after { content: ' ↓'; color: var(--accent); }
-
-  td {
-    padding: 9px 12px;
-    border-bottom: 1px solid rgba(42,51,71,0.5);
-    white-space: nowrap;
-    color: var(--text);
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 11.5px;
-  }
-
-  tr:hover td { background: rgba(255,255,255,0.02); }
-
-  .num-cell { text-align: right; }
-
-  /* Highlight columns */
-  th.highlight-col, td.highlight-col {
-    background: rgba(0,212,170,0.06);
-    color: var(--accent);
-    font-weight: 600;
-  }
-
-  th.highlight-col2, td.highlight-col2 {
-    background: rgba(77,159,255,0.06);
-    color: var(--accent3);
-    font-weight: 600;
-  }
-
-  /* Status badges */
-  .badge {
-    display: inline-block;
-    padding: 2px 8px;
-    border-radius: 10px;
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    font-family: 'IBM Plex Sans', sans-serif;
-  }
-
-  .badge-success { background: rgba(0,200,122,0.15); color: var(--success); }
-  .badge-warning { background: rgba(245,166,35,0.15); color: var(--warning); }
-  .badge-danger { background: rgba(255,71,87,0.15); color: var(--danger); }
-  .badge-info { background: rgba(77,159,255,0.15); color: var(--accent3); }
-
-  /* Empty state */
-  .empty-state {
-    text-align: center;
-    padding: 60px 20px;
-    color: var(--text-muted);
-  }
-
-  .empty-state .empty-icon { font-size: 40px; margin-bottom: 12px; }
-  .empty-state p { font-size: 14px; }
-  .empty-state small { font-size: 12px; display: block; margin-top: 6px; font-family: 'IBM Plex Mono', monospace; }
-
-  /* Tab panes */
-  .tab-pane { display: none; }
-  .tab-pane.active { display: block; }
-
-  /* Notification */
-  .notif {
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    padding: 12px 18px;
-    border-radius: 8px;
-    font-size: 13px;
-    color: white;
-    z-index: 1000;
-    transform: translateY(60px);
-    opacity: 0;
-    transition: all 0.3s;
-    font-family: 'IBM Plex Sans', sans-serif;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .notif.show { transform: translateY(0); opacity: 1; }
-  .notif.success { background: #00a86b; }
-  .notif.error { background: #e53e3e; }
-  .notif.info { background: #2563eb; }
-
-  /* Loading */
-  .loading {
-    display: none;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--text-dim);
-  }
-
-  .loading.show { display: flex; }
-
-  .spinner {
-    width: 14px;
-    height: 14px;
-    border: 2px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.7s linear infinite;
-  }
-
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  /* Rekap Table specific */
-  .rekap-section {
-    margin-bottom: 20px;
-  }
-
-  .section-title {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: var(--text-dim);
-    padding: 8px 0 6px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .section-title::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--border);
-  }
-
-  /* Num formatting */
-  .num-positive { color: var(--success); }
-  .num-negative { color: var(--danger); }
-  .num-zero { color: var(--text-muted); }
-
-
-  .btn-gsheet {
-    background: linear-gradient(135deg, #34a853, #1e8e3e);
-    color: white;
-  }
-  .btn-gsheet:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 20px rgba(52,168,83,0.35);
-  }
-  .btn-gsheet:disabled { opacity: 0.4; cursor: not-allowed; }
-
-  /* Modal */
-  .modal-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.7);
-    z-index: 200;
-    align-items: center;
-    justify-content: center;
-  }
-  .modal-overlay.show { display: flex; }
-  .modal-box {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 28px 32px;
-    width: 480px;
-    max-width: 95vw;
-    position: relative;
-  }
-  .modal-title {
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--text);
-    margin-bottom: 6px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .modal-sub {
-    font-size: 12px;
-    color: var(--text-dim);
-    margin-bottom: 20px;
-    line-height: 1.6;
-  }
-  .modal-label {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.7px;
-    color: var(--text-dim);
-    margin-bottom: 6px;
-  }
-  .modal-input {
-    width: 100%;
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 9px 12px;
-    font-size: 13px;
-    color: var(--text);
-    font-family: 'IBM Plex Mono', monospace;
-    outline: none;
-    margin-bottom: 16px;
-    transition: border-color 0.2s;
-  }
-  .modal-input:focus { border-color: #34a853; }
-  .modal-input::placeholder { color: var(--text-muted); font-size: 11px; }
-  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
-  .modal-close {
-    position: absolute;
-    top: 14px; right: 16px;
-    background: none;
-    border: none;
-    color: var(--text-dim);
-    font-size: 18px;
-    cursor: pointer;
-    line-height: 1;
-  }
-  .modal-close:hover { color: var(--text); }
-  .steps-list {
-    background: var(--surface2);
-    border-radius: 8px;
-    padding: 14px 16px;
-    margin-bottom: 16px;
-    font-size: 12px;
-    color: var(--text-dim);
-    line-height: 1.9;
-    border: 1px solid var(--border);
-  }
-  .steps-list a { color: var(--accent3); text-decoration: none; }
-  .steps-list a:hover { text-decoration: underline; }
-  .step-num {
-    display: inline-block;
-    width: 18px;
-    height: 18px;
-    background: rgba(52,168,83,0.2);
-    color: #34a853;
-    border-radius: 50%;
-    text-align: center;
-    line-height: 18px;
-    font-size: 10px;
-    font-weight: 700;
-    margin-right: 6px;
-  }
-  .send-progress {
-    display: none;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--text-dim);
-    margin-top: 10px;
-  }
-  .send-progress.show { display: flex; }
-  .progress-bar-wrap {
-    flex: 1;
-    height: 4px;
-    background: var(--border);
-    border-radius: 2px;
-    overflow: hidden;
-  }
-  .progress-bar-fill {
-    height: 100%;
-    background: #34a853;
-    border-radius: 2px;
-    width: 0%;
-    transition: width 0.3s;
-  }
-
-  @media (max-width: 900px) {
-    .upload-section { grid-template-columns: 1fr; }
-    .stats-bar { grid-template-columns: repeat(2, 1fr); }
-  }
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "SF Mono", ui-monospace, "Cascadia Code", "Menlo", "Consolas", monospace;
+  }
+</style>
+<style>
+:root {
+  --bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--bg4:#21262d;
+  --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.15);
+  --text:#e6edf3;--muted:#7d8590;--dim:#30363d;
+  --teal:#39d2c0;--teal-dim:rgba(57,210,192,0.12);--teal-border:rgba(57,210,192,0.3);
+  --cyan:#58d9f9;--cyan-dim:rgba(88,217,249,0.1);
+  --amber:#ffa657;--amber-dim:rgba(255,166,87,0.12);--amber-border:rgba(255,166,87,0.3);
+  --red:#ff7b72;--red-dim:rgba(255,123,114,0.12);--red-border:rgba(255,123,114,0.3);
+  --green:#3fb950;--green-dim:rgba(63,185,80,0.12);--green-border:rgba(63,185,80,0.3);
+  --blue:#58a6ff;--blue-dim:rgba(88,166,255,0.12);--blue-border:rgba(88,166,255,0.3);
+  --purple:#bc8cff;--purple-dim:rgba(188,140,255,0.12);
+  --shadow:0 1px 4px rgba(0,0,0,0.5),0 4px 16px rgba(0,0,0,0.3);
+  --navbar-h:52px;
+}
+[data-theme="light"] {
+  --bg:#f5f6f8;--bg2:#ffffff;--bg3:#f0f2f5;--bg4:#e8eaed;
+  --border:rgba(0,0,0,0.08);--border2:rgba(0,0,0,0.15);
+  --text:#1a1e27;--muted:#6b7280;--dim:#d1d5db;
+  --teal:#0e9d87;--teal-dim:rgba(14,157,135,0.1);--teal-border:rgba(14,157,135,0.3);
+  --cyan:#0284c7;--cyan-dim:rgba(2,132,199,0.1);
+  --amber:#d97706;--amber-dim:rgba(217,119,6,0.1);--amber-border:rgba(217,119,6,0.3);
+  --red:#dc2626;--red-dim:rgba(220,38,38,0.1);--red-border:rgba(220,38,38,0.3);
+  --green:#16a34a;--green-dim:rgba(22,163,74,0.1);--green-border:rgba(22,163,74,0.3);
+  --blue:#2563eb;--blue-dim:rgba(37,99,235,0.1);--blue-border:rgba(37,99,235,0.3);
+  --purple:#7c3aed;--purple-dim:rgba(124,58,237,0.1);
+  --shadow:0 1px 3px rgba(0,0,0,0.08),0 4px 12px rgba(0,0,0,0.06);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:14px;scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;min-height:100vh;padding-top:var(--navbar-h);transition:background 0.25s,color 0.25s}
+
+/* ── NAVBAR ── */
+.navbar{position:fixed;top:0;left:0;right:0;height:var(--navbar-h);background:var(--bg2);border-bottom:1px solid var(--border);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 20px;z-index:200;gap:12px;transition:background 0.25s,border-color 0.25s}
+.nav-brand{display:flex;align-items:center;gap:10px}
+.nav-logo{width:32px;height:32px;background:linear-gradient(135deg,var(--teal),var(--blue));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.nav-title{font-family:var(--font-display);font-weight:700;font-size:0.95rem;letter-spacing:-0.01em;color:var(--text)}
+.nav-sub{font-size:0.68rem;color:var(--muted);margin-top:1px;font-family:var(--font-mono)}
+.nav-center{display:flex;justify-content:center;align-items:center}
+.nav-update{display:flex;align-items:center;gap:5px;font-size:0.72rem;font-family:var(--font-mono);color:var(--muted);background:var(--bg3);border:1px solid var(--border);border-radius:999px;padding:4px 12px;white-space:nowrap;transition:background 0.25s,border-color 0.25s}
+.nav-update strong{color:var(--teal)}
+.nav-update svg{color:var(--muted);flex-shrink:0}
+.nav-update-sep{opacity:0.4}
+.nav-actions{display:flex;align-items:center;gap:7px;justify-content:flex-end}
+.nav-btn{display:flex;align-items:center;gap:5px;font-size:0.73rem;padding:6px 13px;border-radius:7px;border:none;cursor:pointer;font-family:var(--font-sans);font-weight:600;transition:all 0.15s;white-space:nowrap}
+.nav-btn-refresh{background:#238636;color:#fff}
+.nav-btn-refresh:hover{background:#2ea043}
+.nav-btn-refresh.spinning svg{animation:spin 1s linear infinite}
+.nav-sep{width:1px;height:20px;background:var(--border2);margin:0 2px}
+.theme-btn{width:32px;height:32px;border-radius:7px;border:1px solid var(--border);background:var(--bg3);color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;flex-shrink:0}
+.theme-btn:hover{border-color:var(--border2);color:var(--text);background:var(--bg4)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── WRAP ── */
+.wrap{max-width:1440px;margin:0 auto;padding:0 20px 60px}
+
+/* ── STATS STRIP ── */
+.stats-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border-bottom:1px solid var(--border);margin-bottom:20px}
+.stat-card{padding:16px 20px;border-right:1px solid var(--border);position:relative}
+.stat-card:last-child{border-right:none}
+.stat-card::after{content:'';position:absolute;bottom:0;left:20px;right:20px;height:2px;border-radius:2px;opacity:0}
+.stat-card:hover::after{opacity:1}
+.stat-card:nth-child(1)::after{background:var(--teal)}
+.stat-card:nth-child(2)::after{background:var(--cyan)}
+.stat-card:nth-child(3)::after{background:var(--amber)}
+.stat-card:nth-child(4)::after{background:var(--blue)}
+.stat-card:nth-child(5)::after{background:var(--purple)}
+.stat-label{font-size:0.63rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;font-family:var(--font-mono);margin-bottom:6px}
+.stat-value{font-family:var(--font-display);font-size:2rem;font-weight:800;line-height:1;letter-spacing:-0.03em}
+.stat-sub{font-size:0.63rem;color:var(--muted);margin-top:5px;font-family:var(--font-mono)}
+.sv-teal{color:var(--teal)}.sv-cyan{color:var(--cyan)}.sv-amber{color:var(--amber)}
+.sv-green{color:var(--green)}.sv-red{color:var(--red)}.sv-blue{color:var(--blue)}.sv-purple{color:var(--purple)}
+
+/* ── STATUS BAR ── */
+.status-bar{display:flex;align-items:center;gap:8px;margin-bottom:14px;font-size:0.72rem;font-family:var(--font-mono);padding:0 2px}
+.status-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.dot-ok{background:var(--green)}.dot-loading{background:var(--amber);animation:pulse 1s ease infinite}.dot-err{background:var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+.status-text{color:var(--muted)}
+
+/* ── TOOLBAR ── */
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.search-wrap{position:relative;flex:1;min-width:200px}
+.search-wrap svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.search-input{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:7px;padding:7px 11px 7px 32px;font-size:0.8rem;color:var(--text);font-family:var(--font-sans);outline:none;transition:border-color 0.2s}
+.search-input::placeholder{color:var(--muted)}
+.search-input:focus{border-color:var(--teal-border)}
+.filter-group{display:flex;gap:4px;flex-wrap:wrap}
+.fbtn{font-size:0.71rem;padding:5px 11px;border-radius:999px;border:1px solid var(--border);background:var(--bg2);color:var(--muted);cursor:pointer;font-family:var(--font-sans);transition:all 0.15s;white-space:nowrap}
+.fbtn:hover{border-color:var(--border2);color:var(--text)}
+.fbtn.on{background:var(--teal-dim);border-color:var(--teal-border);color:var(--teal)}
+
+/* Export dropdown */
+.export-wrap{position:relative}
+.export-btn{display:flex;align-items:center;gap:5px;font-size:0.72rem;padding:6px 12px;border-radius:7px;border:1px solid var(--border);background:var(--bg2);color:var(--muted);cursor:pointer;font-family:var(--font-sans);transition:all 0.15s;white-space:nowrap}
+.export-btn:hover{border-color:var(--border2);color:var(--text)}
+.export-menu{display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--bg2);border:1px solid var(--border2);border-radius:10px;overflow:hidden;z-index:100;min-width:160px;box-shadow:0 8px 24px rgba(0,0,0,0.5)}
+.export-menu.open{display:block}
+.export-item{display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;font-size:0.76rem;font-family:var(--font-sans);background:none;border:none;color:var(--text);cursor:pointer;text-align:left;transition:background 0.15s}
+.export-item:hover{background:var(--bg3)}
+.export-item.xl{color:var(--green)}.export-item.pdf{color:var(--red)}
+
+/* ── TABLE HEADER ── */
+.table-header{display:grid;grid-template-columns:2fr 1.3fr 0.9fr 0.9fr 0.9fr 1fr 90px 32px;gap:10px;padding:6px 14px;font-size:0.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;font-family:var(--font-mono);margin-bottom:5px;border-bottom:1px solid var(--border)}
+
+/* ── CARDS ── */
+.ships{display:flex;flex-direction:column;gap:4px}
+.ship-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden;transition:border-color 0.2s;animation:fadeUp 0.35s ease both}
+.ship-card:hover{border-color:var(--border2)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ship-row{display:grid;grid-template-columns:2fr 1.3fr 0.9fr 0.9fr 0.9fr 1fr 90px 32px;gap:10px;padding:12px 14px;align-items:center;cursor:pointer}
+.sname{font-family:var(--font-display);font-size:0.86rem;font-weight:700;color:var(--text);letter-spacing:-0.01em}
+.sroute{font-size:0.66rem;color:var(--muted);margin-top:3px;display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.cell-text{font-size:0.77rem;color:var(--text)}
+.cell-sub{font-size:0.66rem;color:var(--muted);margin-top:2px}
+.badge{display:inline-flex;align-items:center;gap:3px;font-size:0.63rem;padding:2px 8px;border-radius:999px;font-family:var(--font-mono);white-space:nowrap;margin:1px 1px 0 0}
+.badge-done{background:var(--green-dim);color:var(--green);border:1px solid var(--green-border)}
+.badge-partial{background:var(--amber-dim);color:var(--amber);border:1px solid var(--amber-border)}
+.badge-wait{background:var(--red-dim);color:var(--red);border:1px solid var(--red-border)}
+.badge-anchor{background:var(--teal-dim);color:var(--teal);border:1px solid var(--teal-border)}
+.prog-cell{display:flex;flex-direction:column;gap:3px}
+.prog-bar-wrap{height:4px;background:var(--dim);border-radius:999px;overflow:hidden}
+.prog-fill{height:100%;border-radius:999px;transition:width 0.6s cubic-bezier(0.4,0,0.2,1)}
+.prog-pct{font-size:0.66rem;color:var(--muted);font-family:var(--font-mono)}
+.chevron-btn{background:none;border:none;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform 0.2s,color 0.2s;padding:4px}
+.chevron-btn.open{transform:rotate(180deg);color:var(--teal)}
+
+/* ── DETAIL ── */
+.detail-panel{border-top:1px solid var(--border);max-height:0;overflow:hidden;transition:max-height 0.35s cubic-bezier(0.4,0,0.2,1)}
+.detail-panel.open{max-height:900px}
+.detail-inner{padding:14px 14px 18px;background:var(--bg3)}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.det-section h4{font-size:0.62rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);font-family:var(--font-mono);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.prod-item{display:flex;justify-content:space-between;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--border)}
+.prod-item:last-child{border-bottom:none;padding-bottom:0}
+.prod-name{font-size:0.77rem;color:var(--text)}
+.prod-right{text-align:right;min-width:120px}
+.prod-do{font-size:0.77rem;font-weight:600;color:var(--text);font-family:var(--font-mono)}
+.prod-gr{font-size:0.66rem;color:var(--muted);margin-top:1px}
+.prod-sisa{font-size:0.66rem;margin-top:1px;font-family:var(--font-mono)}
+.prod-pbar{height:3px;background:var(--dim);border-radius:999px;overflow:hidden;margin-top:5px}
+.prod-pfill{height:100%;border-radius:999px}
+.info-rows{display:flex;flex-direction:column;gap:5px}
+.info-row{display:flex;justify-content:space-between;align-items:flex-start;font-size:0.77rem;gap:8px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.04)}
+.info-row:last-child{border-bottom:none}
+.info-key{color:var(--muted);flex-shrink:0;font-size:0.73rem}
+.info-val{color:var(--text);font-family:var(--font-mono);font-size:0.73rem;text-align:right}
+.keterangan-box{margin-top:10px;padding:8px 11px;background:var(--teal-dim);border:1px solid var(--teal-border);border-radius:8px;font-size:0.73rem;color:var(--teal);display:flex;gap:7px;align-items:flex-start}
+.sisa-highlight{margin-top:10px;padding:9px 12px;background:var(--amber-dim);border:1px solid var(--amber-border);border-radius:8px;display:flex;justify-content:space-between;align-items:center}
+.sisa-label{font-size:0.7rem;color:var(--amber);font-family:var(--font-mono)}
+.sisa-value{font-size:1rem;font-weight:700;font-family:var(--font-display);color:var(--amber)}
+
+/* ── SKELETON ── */
+.skeleton{background:linear-gradient(90deg,var(--bg2) 25%,var(--bg3) 50%,var(--bg2) 75%);background-size:200% 100%;animation:shimmer 1.4s infinite;border-radius:8px;height:50px;margin-bottom:4px}
+@keyframes shimmer{to{background-position:-200% 0}}
+.no-result{text-align:center;padding:48px;color:var(--muted);font-size:0.86rem;display:none}
+.no-result svg{display:block;margin:0 auto 10px;opacity:0.3}
+.footer{margin-top:32px;padding-top:14px;border-top:1px solid var(--border);text-align:center;font-size:0.68rem;color:var(--muted);font-family:var(--font-mono)}
+
+@media(max-width:900px){
+  .stats-strip{grid-template-columns:repeat(2,1fr)}
+  .stat-card{border-right:none;border-bottom:1px solid var(--border)}
+  .table-header{display:none}
+  .ship-row{grid-template-columns:1fr auto 28px;gap:8px}
+  .ship-row>*:not(:first-child):not(:last-child):not(:nth-child(6)){display:none}
+  .ship-row>:nth-child(6){display:flex;flex-direction:column;gap:3px}
+  .detail-grid{grid-template-columns:1fr}
+  .nav-center{display:none}
+  .navbar{grid-template-columns:1fr auto}
+}
 </style>
 </head>
 <body>
-<div class="container">
 
-  <!-- Header -->
-  <header>
-    <div class="logo-area">
-      <div class="logo-icon">🌱</div>
-      <div class="logo-text">
-        <h1>Rekap Distribusi Pupuk</h1>
-        <p>Data Monitoring &amp; Rekap System</p>
-      </div>
+<!-- NAVBAR FIXED -->
+<nav class="navbar">
+  <div class="nav-brand">
+    <div class="nav-logo">⚓</div>
+    <div>
+      <div class="nav-title">Penerimaan Kapal Lampung</div>
+      <div class="nav-sub">Sistem Informasi Kedatangan &amp; Bongkar Muatan</div>
     </div>
-    <div class="header-badge">
-      <div class="pulse"></div>
-      SISTEM AKTIF
+  </div>
+  <div class="nav-center">
+    <div class="nav-update">
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      Update: <strong id="lastUpdate">—</strong>
+      <span class="nav-update-sep">·</span>
+      <span id="dataSource" style="color:var(--muted)">Memuat...</span>
     </div>
-  </header>
+  </div>
+  <div class="nav-actions">
+    <button class="nav-btn nav-btn-refresh" id="refreshBtn" onclick="loadData()">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+      Refresh Data
+    </button>
+    <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle tema">
+      <svg id="themeIcon" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </div>
+</nav>
 
-  <!-- Upload Section -->
-  <div class="upload-section">
-    <!-- STOK & INTRANSIT -->
-    <div class="upload-card stok" id="card-stok">
-      <div class="card-header">
-        <div class="card-icon">📦</div>
-        <div>
-          <div class="card-label">STOK &amp; INTRANSIT</div>
-          <div class="card-sub">Unrestricted · Transit · Blocked</div>
-        </div>
-      </div>
-      <div class="upload-zone" id="zone-stok">
-        <input type="file" accept=".xlsx,.xls" id="file-stok" onchange="loadFile('stok', this)">
-        <div class="zone-icon">📂</div>
-        <div class="zone-text">Klik atau drag file Excel</div>
-        <div class="zone-hint">STOK___INTRANSIT.XLSX</div>
-      </div>
-      <div class="file-status" id="status-stok">
-        <span>✓</span>
-        <span id="status-stok-name">—</span>
-      </div>
-    </div>
+<div class="wrap">
 
-    <!-- STO -->
-    <div class="upload-card sto" id="card-sto">
-      <div class="card-header">
-        <div class="card-icon">🚛</div>
-        <div>
-          <div class="card-label">STO (Stock Transfer Order)</div>
-          <div class="card-sub">PO STO · GI · GR · Sisa STO</div>
-        </div>
-      </div>
-      <div class="upload-zone" id="zone-sto">
-        <input type="file" accept=".xlsx,.xls" id="file-sto" onchange="loadFile('sto', this)">
-        <div class="zone-icon">📂</div>
-        <div class="zone-text">Klik atau drag file Excel</div>
-        <div class="zone-hint">STO.XLSX</div>
-      </div>
-      <div class="file-status" id="status-sto">
-        <span>✓</span>
-        <span id="status-sto-name">—</span>
-      </div>
+  <!-- STATS STRIP -->
+  <div class="stats-strip">
+    <div class="stat-card">
+      <div class="stat-label">Total Kapal</div>
+      <div class="stat-value sv-teal" id="s-total">—</div>
+      <div class="stat-sub">dalam sistem</div>
     </div>
+    <div class="stat-card">
+      <div class="stat-label">Sudah Sandar</div>
+      <div class="stat-value sv-cyan" id="s-sandar">—</div>
+      <div class="stat-sub">di Lampung</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Selesai Bongkar</div>
+      <div class="stat-value sv-green" id="s-done">—</div>
+      <div class="stat-sub">fully received</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Perlu Pantau</div>
+      <div class="stat-value sv-amber" id="s-pending">—</div>
+      <div class="stat-sub">belum / sebagian</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Muatan</div>
+      <div class="stat-value sv-purple" style="font-size:1.5rem" id="s-ton">—</div>
+      <div class="stat-sub">ton (semua kapal)</div>
+    </div>
+  </div>
 
-    <!-- SO -->
-    <div class="upload-card so" id="card-so">
-      <div class="card-header">
-        <div class="card-icon">📋</div>
-        <div>
-          <div class="card-label">SO (Sales Order)</div>
-          <div class="card-sub">Qty SO · PGI · Sisa SO</div>
-        </div>
-      </div>
-      <div class="upload-zone" id="zone-so">
-        <input type="file" accept=".xlsx,.xls" id="file-so" onchange="loadFile('so', this)">
-        <div class="zone-icon">📂</div>
-        <div class="zone-text">Klik atau drag file Excel</div>
-        <div class="zone-hint">SO.XLSX</div>
-      </div>
-      <div class="file-status" id="status-so">
-        <span>✓</span>
-        <span id="status-so-name">—</span>
+  <div class="status-bar">
+    <div class="status-dot dot-loading" id="statusDot"></div>
+    <span class="status-text" id="statusText">Menghubungkan ke sumber data...</span>
+  </div>
+
+  <div class="toolbar">
+    <div class="search-wrap">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input class="search-input" id="searchInput" type="text" placeholder="Cari nama kapal, produk, ekspeditur...">
+    </div>
+    <div class="filter-group">
+      <button class="fbtn on" onclick="setFilter('all',this)">Semua</button>
+      <button class="fbtn" onclick="setFilter('sandar',this)">Sudah Sandar</button>
+      <button class="fbtn" onclick="setFilter('done',this)">Selesai</button>
+      <button class="fbtn" onclick="setFilter('pending',this)">Belum Tuntas</button>
+    </div>
+    <div class="export-wrap" id="exportWrap">
+      <button class="export-btn" onclick="toggleExportMenu(event)">
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Unduh
+        <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="export-menu" id="exportMenu">
+        <button class="export-item xl" onclick="exportExcel()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 8 8 8M16 8l-8 8"/></svg>
+          Excel (.xlsx)
+        </button>
+        <button class="export-item pdf" onclick="exportPDF()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          PDF
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- Action Bar -->
-  <div class="action-bar">
-    <button class="btn btn-primary" id="btn-process" onclick="processAll()" disabled>
-      ⚡ Proses &amp; Rekap
-    </button>
-    <button class="btn btn-secondary" onclick="resetAll()">
-      ↺ Reset
-    </button>
-    <div class="loading" id="loading">
-      <div class="spinner"></div>
-      Memproses data...
-    </div>
-    <div class="separator"></div>
-    <button class="btn btn-download" id="btn-download" onclick="downloadExcel()" disabled>
-      ⬇ Unduh Excel Rekap
-    </button>
-    <button class="btn btn-gsheet" id="btn-gsheet" onclick="openGsheetModal()" disabled>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink:0"><path d="M19.44 0H4.56C3.15 0 2 1.15 2 2.56v18.88C2 22.85 3.15 24 4.56 24h14.88C20.85 24 22 22.85 22 21.44V2.56C22 1.15 20.85 0 19.44 0zM8 18H6v-2h2v2zm0-4H6v-2h2v2zm0-4H6v-2h2v2zm6 8h-4v-2h4v2zm2-4h-6v-2h6v2zm0-4h-6v-2h6v2z"/></svg>
-      Kirim ke Google Sheets
-    </button>
+  <div class="table-header">
+    <span>Kapal &amp; Rute</span>
+    <span>Ekspeditur</span>
+    <span>ETA</span>
+    <span>Qty PO (ton)</span>
+    <span>GR (ton)</span>
+    <span>Status</span>
+    <span>Realisasi</span>
+    <span></span>
   </div>
 
-  <!-- Stats -->
-  <div class="stats-bar" id="stats-bar" style="display:none">
-    <div class="stat-card">
-      <div class="stat-icon" style="background:rgba(0,212,170,0.15)">🏪</div>
-      <div>
-        <div class="stat-val" id="stat-gudang">0</div>
-        <div class="stat-label">Total Gudang</div>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon" style="background:rgba(77,159,255,0.15)">📦</div>
-      <div>
-        <div class="stat-val" id="stat-material">0</div>
-        <div class="stat-label">Jenis Material</div>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon" style="background:rgba(255,107,53,0.15)">🚛</div>
-      <div>
-        <div class="stat-val" id="stat-sto-rows">0</div>
-        <div class="stat-label">Baris Data STO</div>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon" style="background:rgba(200,160,0,0.15)">📋</div>
-      <div>
-        <div class="stat-val" id="stat-so-rows">0</div>
-        <div class="stat-label">Baris Data SO</div>
-      </div>
-    </div>
+  <div class="ships" id="shipList">
+    <div class="skeleton"></div>
+    <div class="skeleton" style="opacity:.7"></div>
+    <div class="skeleton" style="opacity:.5"></div>
+  </div>
+  <div class="no-result" id="noResult">
+    <svg width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    Tidak ada kapal yang cocok.
   </div>
 
-  <!-- Tabs & Table -->
-  <div id="result-section" style="display:none">
-    <div class="tabs">
-      <button class="tab-btn active" onclick="switchTab('rekap', this)">
-        📊 HASIL REKAP <span class="tab-count" id="cnt-rekap">0</span>
-      </button>
-      <button class="tab-btn" onclick="switchTab('stok-tab', this)">
-        📦 STOK &amp; INTRANSIT <span class="tab-count" id="cnt-stok">0</span>
-      </button>
-      <button class="tab-btn" onclick="switchTab('sto-tab', this)">
-        🚛 STO <span class="tab-count" id="cnt-sto">0</span>
-      </button>
-      <button class="tab-btn" onclick="switchTab('so-tab', this)">
-        📋 SO <span class="tab-count" id="cnt-so">0</span>
-      </button>
-    </div>
-
-    <!-- REKAP Tab -->
-    <div class="tab-pane active" id="tab-rekap">
-      <div class="filter-bar">
-        <input class="filter-input" type="text" placeholder="🔍 Cari gudang / material..." id="filter-rekap" oninput="filterTable('rekap')" style="width:220px">
-        <select class="filter-input" id="filter-rekap-provinsi" onchange="filterTable('rekap')">
-          <option value="">Semua Provinsi</option>
-        </select>
-        <select class="filter-input" id="filter-rekap-produsen" onchange="filterTable('rekap')">
-          <option value="">Semua Produsen</option>
-        </select>
-        <select class="filter-input" id="filter-rekap-material" onchange="filterTable('rekap')">
-          <option value="">Semua Material</option>
-        </select>
-      </div>
-      <div class="table-wrapper">
-        <div class="table-scroll">
-          <table id="tbl-rekap">
-            <thead>
-              <tr>
-                <th onclick="sortTable('rekap',0)">Produsen</th>
-                <th onclick="sortTable('rekap',1)">Provinsi</th>
-                <th onclick="sortTable('rekap',2)">Longlad</th>
-                <th onclick="sortTable('rekap',4)">Nama Gudang</th>
-                <th onclick="sortTable('rekap',4)">Plant</th>
-                <th onclick="sortTable('rekap',5)">Material</th>
-                <th onclick="sortTable('rekap',6)">Deskripsi Material</th>
-                <th onclick="sortTable('rekap',7)">UoM</th>
-                <th class="num-cell" onclick="sortTable('rekap',8)">Unrestricted</th>
-                <th class="num-cell" onclick="sortTable('rekap',9)">Intransit</th>
-                <th class="num-cell" onclick="sortTable('rekap',10)">Blocked</th>
-                <th class="num-cell" onclick="sortTable('rekap',11)">Qty PO STO</th>
-                <th class="num-cell" onclick="sortTable('rekap',12)">GI</th>
-                <th class="num-cell" onclick="sortTable('rekap',13)">GR</th>
-                <th class="num-cell highlight-col" onclick="sortTable('rekap',14)">Sisa STO</th>
-                <th class="num-cell" onclick="sortTable('rekap',15)">Qty SO</th>
-                <th class="num-cell" onclick="sortTable('rekap',16)">PGI Qty</th>
-                <th class="num-cell" onclick="sortTable('rekap',17)">Qty DO</th>
-                <th class="num-cell" onclick="sortTable('rekap',18)">SO-DO</th>
-                <th class="num-cell highlight-col2" onclick="sortTable('rekap',19)">Sisa SO</th>
-              </tr>
-            </thead>
-            <tbody id="body-rekap"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- STOK Tab -->
-    <div class="tab-pane" id="tab-stok-tab">
-      <div class="filter-bar">
-        <input class="filter-input" type="text" placeholder="🔍 Cari..." id="filter-stok" oninput="filterTable('stok')" style="width:220px">
-      </div>
-      <div class="table-wrapper">
-        <div class="table-scroll">
-          <table id="tbl-stok">
-            <thead>
-              <tr>
-                <th onclick="sortTable('stok',0)">Nama Gudang</th>
-                <th onclick="sortTable('stok',1)">Plant</th>
-                <th onclick="sortTable('stok',2)">Lok. Penyimpanan</th>
-                <th onclick="sortTable('stok',3)">Deskripsi Material</th>
-                <th onclick="sortTable('stok',4)">Material</th>
-                <th class="num-cell" onclick="sortTable('stok',5)">Unrestricted</th>
-                <th onclick="sortTable('stok',6)">UoM</th>
-                <th class="num-cell" onclick="sortTable('stok',7)">Transit &amp; Transfer</th>
-                <th class="num-cell" onclick="sortTable('stok',8)">Blocked</th>
-              </tr>
-            </thead>
-            <tbody id="body-stok"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- STO Tab -->
-    <div class="tab-pane" id="tab-sto-tab">
-      <div class="filter-bar">
-        <input class="filter-input" type="text" placeholder="🔍 Cari..." id="filter-sto" oninput="filterTable('sto')" style="width:220px">
-        <select class="filter-input" id="filter-sto-status" onchange="filterTable('sto')">
-          <option value="">Semua Status</option>
-          <option>1 - Not Yet Received</option>
-          <option>2 - Partially Received</option>
-          <option>3 - Fully Received</option>
-        </select>
-      </div>
-      <div class="table-wrapper">
-        <div class="table-scroll">
-          <table id="tbl-sto">
-            <thead>
-              <tr>
-                <th onclick="sortTable('sto',0)">No. PO STO</th>
-                <th onclick="sortTable('sto',1)">Tgl. PO STO</th>
-                <th onclick="sortTable('sto',2)">Material No.</th>
-                <th onclick="sortTable('sto',3)">Deskripsi Material</th>
-                <th class="num-cell" onclick="sortTable('sto',4)">Qty. PO STO</th>
-                <th onclick="sortTable('sto',5)">Plant Asal</th>
-                <th onclick="sortTable('sto',6)">Prov. Asal</th>
-                <th onclick="sortTable('sto',7)">Kode Plant Tujuan</th>
-                <th onclick="sortTable('sto',8)">Plant Tujuan</th>
-                <th onclick="sortTable('sto',9)">Prov. Tujuan</th>
-                <th onclick="sortTable('sto',10)">Ekspeditur</th>
-                <th class="num-cell" onclick="sortTable('sto',11)">Total GI</th>
-                <th class="num-cell" onclick="sortTable('sto',12)">Total GR</th>
-                <th class="num-cell" onclick="sortTable('sto',13)">Total Intransit</th>
-                <th onclick="sortTable('sto',14)">Status PO STO</th>
-                <th class="num-cell highlight-col" onclick="sortTable('sto',15)">Sisa STO</th>
-              </tr>
-            </thead>
-            <tbody id="body-sto"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- SO Tab -->
-    <div class="tab-pane" id="tab-so-tab">
-      <div class="filter-bar">
-        <input class="filter-input" type="text" placeholder="🔍 Cari..." id="filter-so" oninput="filterTable('so')" style="width:220px">
-        <select class="filter-input" id="filter-so-status" onchange="filterTable('so')">
-          <option value="">Semua Status</option>
-          <option>COMPLETELY PROCESSED</option>
-          <option>PARTIALLY PROCESSED</option>
-          <option>NOT YET PROCESSED</option>
-        </select>
-      </div>
-      <div class="table-wrapper">
-        <div class="table-scroll">
-          <table id="tbl-so">
-            <thead>
-              <tr>
-                <th onclick="sortTable('so',0)">Tgl. SO</th>
-                <th onclick="sortTable('so',1)">No. Material</th>
-                <th onclick="sortTable('so',2)">Deskripsi Material</th>
-                <th class="num-cell" onclick="sortTable('so',3)">Qty SO</th>
-                <th class="num-cell" onclick="sortTable('so',4)">Outstanding SO</th>
-                <th onclick="sortTable('so',5)">Sales Office</th>
-                <th onclick="sortTable('so',6)">Plant SO</th>
-                <th onclick="sortTable('so',7)">Nama Gudang</th>
-                <th onclick="sortTable('so',8)">No. Sales Order</th>
-                <th onclick="sortTable('so',9)">Distributor</th>
-                <th class="num-cell" onclick="sortTable('so',10)">PGI Qty</th>
-                <th class="num-cell" onclick="sortTable('so',11)">Qty DO</th>
-                <th class="num-cell" onclick="sortTable('so',12)">Qty SO-DO</th>
-                <th onclick="sortTable('so',13)">Batas Akhir</th>
-                <th onclick="sortTable('so',14)">Status SO</th>
-                <th class="num-cell highlight-col2" onclick="sortTable('so',15)">Sisa SO</th>
-              </tr>
-            </thead>
-            <tbody id="body-so"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </div>
-
+  <div class="footer">Dashboard Penerimaan Kapal — Lampung &nbsp;·&nbsp; Data real-time dari Google Sheets</div>
 </div>
-
-<!-- Google Sheets Modal -->
-<div class="modal-overlay" id="gsheet-modal">
-  <div class="modal-box">
-    <button class="modal-close" onclick="closeGsheetModal()">✕</button>
-    <div class="modal-title">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="#34a853"><path d="M19.44 0H4.56C3.15 0 2 1.15 2 2.56v18.88C2 22.85 3.15 24 4.56 24h14.88C20.85 24 22 22.85 22 21.44V2.56C22 1.15 20.85 0 19.44 0zM8 18H6v-2h2v2zm0-4H6v-2h2v2zm0-4H6v-2h2v2zm6 8h-4v-2h4v2zm2-4h-6v-2h6v2zm0-4h-6v-2h6v2z"/></svg>
-      Kirim ke Google Sheets
-    </div>
-    <div class="modal-sub">Masukkan Web App URL dari Google Apps Script Anda untuk mengirim data rekap langsung ke Google Sheets.</div>
-
-    <div class="steps-list">
-      <b style="color:var(--text);display:block;margin-bottom:6px">📋 Cara setup Apps Script:</b>
-      <span><span class="step-num">1</span>Buka <a href="https://sheets.google.com" target="_blank">Google Sheets</a> → buat spreadsheet baru</span><br>
-      <span><span class="step-num">2</span>Klik menu <b style="color:var(--text)">Extensions → Apps Script</b></span><br>
-      <span><span class="step-num">3</span>Hapus kode default, paste kode Apps Script di bawah</span><br>
-      <span><span class="step-num">4</span>Klik <b style="color:var(--text)">Deploy → New deployment → Web App</b></span><br>
-      <span><span class="step-num">5</span>Set <i>Execute as: Me</i> &amp; <i>Who has access: Anyone</i> → Deploy</span><br>
-      <span><span class="step-num">6</span>Copy Web App URL → paste di kolom bawah</span>
-    </div>
-
-    <details style="margin-bottom:16px">
-      <summary style="cursor:pointer;font-size:12px;color:var(--accent3);font-weight:600;outline:none">📄 Lihat kode Apps Script</summary>
-      <div style="margin-top:10px;position:relative">
-        <pre id="apps-script-code" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;font-size:10.5px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;overflow-x:auto;line-height:1.6;white-space:pre-wrap">function doPost(e) {
-  try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var data = JSON.parse(e.postData.contents);
-    var sheetName = data.sheetName || 'HASIL REKAP';
-    var rows = data.rows;
-
-    var sheet = ss.getSheetByName(sheetName);
-    if (!sheet) sheet = ss.insertSheet(sheetName);
-    sheet.clearContents();
-
-    if (rows && rows.length > 0) {
-      sheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
-      // Bold header
-      sheet.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
-      sheet.setFrozenRows(1);
-      sheet.autoResizeColumns(1, rows[0].length);
-    }
-
-    return ContentService
-      .createTextOutput(JSON.stringify({status:'ok', rows: rows.length}))
-      .setMimeType(ContentService.MimeType.JSON);
-  } catch(err) {
-    return ContentService
-      .createTextOutput(JSON.stringify({status:'error', message: err.toString()}))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-}</pre>
-        <button onclick="copyAppsScript()" style="position:absolute;top:8px;right:8px;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:4px 10px;font-size:10px;color:var(--text-dim);cursor:pointer;font-family:'IBM Plex Sans',sans-serif" id="copy-script-btn">Copy</button>
-      </div>
-    </details>
-
-    <div class="modal-label">Web App URL</div>
-    <input class="modal-input" id="gsheet-url" type="url"
-      placeholder="https://script.google.com/macros/s/xxxx/exec">
-
-    <div class="modal-label">Nama Sheet (opsional)</div>
-    <input class="modal-input" id="gsheet-sheetname" type="text"
-      placeholder="HASIL REKAP" value="HASIL REKAP">
-
-    <div class="send-progress" id="send-progress">
-      <span id="send-progress-text">Mengirim data...</span>
-      <div class="progress-bar-wrap">
-        <div class="progress-bar-fill" id="progress-fill"></div>
-      </div>
-    </div>
-
-    <div class="modal-actions">
-      <button class="btn btn-secondary" onclick="closeGsheetModal()">Batal</button>
-      <button class="btn btn-gsheet" onclick="sendToGsheet()" id="btn-send-gsheet">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-        Kirim Sekarang
-      </button>
-    </div>
-  </div>
-</div>
-
-<!-- Notification -->
-<div class="notif" id="notif"></div>
 
 <script>
-// ===== DATA ACUAN (Plant) =====
-// Hardcoded from DATA_ACUAN_DAN_HASIL_REKAP.xlsx (Data Plant sheet)
-const dataPlant = {
-  // PUSRI BENGKULU
-  'F203': { produsen: 'PUSRI', provinsi: 'BENGKULU', nama: 'GPP BENGKULU', longlad: '-3.8642119397233383, 102.31205863558239' },
-  'F3C3': { produsen: 'PUSRI', provinsi: 'BENGKULU', nama: 'PSP BENGKULU IV', longlad: '-3.858009508419291, 102.31140985156198' },
-  // PUSRI LAMPUNG
-  'F209': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'GD PADI MAS', longlad: '-5.418243375866227, 105.33307841050984' },
-  'F247': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'GUDANG PADIMAS 2', longlad: '-5.418243375866227, 105.33307841050984' },
-  'F308': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'GPP PRINGSEWU', longlad: '-5.3595967852287005, 104.99479692336551' },
-  'F384': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'GD BRANTI TEGINENENG', longlad: '-5.264606198525005, 105.18734869498411' },
-  'F310': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'BGR BANDAR JAYA', longlad: '-4.957718229141605, 105.21588992457328' },
-  'F3A1': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'GD Unit 8 Tulang Bawang', longlad: '-4.356720997395909, 105.22528526761128' },
-  'F311': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'GPP KALIBALANGAN', longlad: '-4.873466097029569, 104.96263451534082' },
-  'F312': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'GPP SEKINCAU', longlad: '-5.052752679464983, 104.3080648797933' },
-  'F3CB': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'LAMPUNG TENGAH PSP', longlad: '-4.9290587013603355, 105.34643961816707' },
-  'F314': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'GD. WAY JEPARA', longlad: '-5.174812702088125, 105.70319942920663' },
-  'F3AY': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'BANDAR JAYA - LAMPUNG', longlad: '-4.945420895805241, 105.21287856013821' },
-  'F3B3': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'Lampung Timur', longlad: '-5.217618275936059, 105.72248368012278' },
-  'F3CF': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'PESAWARAN 2 PSP', longlad: '-5.3680231, 105.0822844' },
-  'F3CH': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'GUDANG BANDAR LAMPUNG', longlad: '-5.4168811, 105.3313739' },
-  'F3B0': { produsen: 'PUSRI', provinsi: 'LAMPUNG', nama: 'KOTABUMI - LAMPUNG', longlad: '-4.869610748355242, 104.957286599431' },
-  // PKG BENGKULU
-  'B230': { produsen: 'PKG', provinsi: 'BENGKULU', nama: 'PKG GPP Bengkulu', longlad: '-3.8642119397233383, 102.31205863558239' },
-  'B4BW': { produsen: 'PKG', provinsi: 'BENGKULU', nama: 'BENGKULU I - BENGKULU', longlad: '-3.889241225633435, 102.32201912517714' },
-  'B3FZ': { produsen: 'PKG', provinsi: 'BENGKULU', nama: 'BENGKULU II PKG', longlad: '-3.8575634858018626, 102.31149141906867' },
-  // PKG LAMPUNG
-  'B3F4': { produsen: 'PKG', provinsi: 'LAMPUNG', nama: 'PKG LAMPUNG', longlad: '-5.418243375866227, 105.33307841050984' },
-  'B3FJ': { produsen: 'PKG', provinsi: 'LAMPUNG', nama: 'BRANTI PKG', longlad: '-5.264606198525005, 105.18734869498411' },
-  'B3F0': { produsen: 'PKG', provinsi: 'LAMPUNG', nama: 'PKG BANDAR JAYA', longlad: '-4.957718229141605, 105.21588992457328' },
-  'B3F2': { produsen: 'PKG', provinsi: 'LAMPUNG', nama: 'PKG GPP PRINGSEWU', longlad: '-5.3595967852287005, 104.99479692336551' },
-  'B434': { produsen: 'PKG', provinsi: 'LAMPUNG', nama: 'PRINGSEWU - LAMPUNG', longlad: '-5.372857135101601, 105.02778608714436' },
-  'B3F6': { produsen: 'PKG', provinsi: 'LAMPUNG', nama: 'PKG LAMPUNG TIMUR', longlad: '-5.217618275936059, 105.72248368012278' },
-  'B4BF': { produsen: 'PKG', provinsi: 'LAMPUNG', nama: 'PKG LAMPUNG BARAT - LAMPUNG', longlad: '-4.9828449, 104.2491788' },
-  'B3G2': { produsen: 'PKG', provinsi: 'LAMPUNG', nama: 'PKG LAMPUNG', longlad: '-5.3680231, 105.0822844' },
-  'B437': { produsen: 'PKG', provinsi: 'LAMPUNG', nama: 'PKG KOTABUMI - LAMPUNG', longlad: '-4.869610748355242, 104.957286599431' },
-  'B3F5': { produsen: 'PKG', provinsi: 'LAMPUNG', nama: 'PKG GD UNIT 8 TULANG BAWANG', longlad: '-4.356720997395909, 105.22528526761128' },
-  'B224': { produsen: 'PKG', provinsi: 'LAMPUNG', nama: 'PKG DC LAMPUNG I', longlad: '-5.418243375866227, 105.33307841050984' },
-  'B3F3': { produsen: 'PKG', provinsi: 'LAMPUNG', nama: 'PKG GPP SEKINCAU', longlad: '-5.052752679464983, 104.3080648797933' },
-  'B4CC': { produsen: 'PKG', provinsi: 'LAMPUNG', nama: 'PKG WAY JEPARA', longlad: '-5.174812702088125, 105.70319942920663' },
-  // PKT LAMPUNG
-  'D291': { produsen: 'PKT', provinsi: 'LAMPUNG', nama: 'GD PKT PADIMAS 1', longlad: '-5.418243375866227, 105.33307841050984' },
-  'D292': { produsen: 'PKT', provinsi: 'LAMPUNG', nama: 'GD PKT PADIMAS 2', longlad: '-5.418243375866227, 105.33307841050984' },
-  'D3DG': { produsen: 'PKT', provinsi: 'LAMPUNG', nama: 'PKT LAMPUNG BARAT', longlad: '-4.9828449, 104.2491788' },
-  'D3DH': { produsen: 'PKT', provinsi: 'LAMPUNG', nama: 'PKT BANDAR JAYA', longlad: '-4.945420895805241, 105.21287856013821' },
-  'D3DI': { produsen: 'PKT', provinsi: 'LAMPUNG', nama: 'PKT LAMPUNG TIMUR', longlad: '-5.217618275936059, 105.72248368012278' },
-  'D3DJ': { produsen: 'PKT', provinsi: 'LAMPUNG', nama: 'PKT PRINGSEWU', longlad: '-5.372857135101601, 105.02778608714436' },
-};
+const API_URL = 'https://script.google.com/macros/s/AKfycbwWjWgVd13xuJdPdjcw-iIZSwUDCtKtEH5-DrWtO21xtFZPoIdoF0k3x75JwbZ-l7TN/exec';
 
-// State
-const state = {
-  stok: null,
-  sto: null,
-  so: null,
-  rekapData: [],
-  stoData: [],
-  soData: [],
-  stokData: [],
-  sortState: {}
-};
+let DATA = [];
+let activeFilter = 'all';
+let openCards = {};
 
-// ===== FILE LOADING =====
-function loadFile(type, input) {
-  const file = input.files[0];
-  if (!file) return;
+/* ── THEME ── */
+function toggleTheme(){
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const next = isDark ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('theme', next);
+  updateThemeIcon(next);
+}
+function updateThemeIcon(theme){
+  const icon = document.getElementById('themeIcon');
+  if(!icon) return;
+  icon.innerHTML = theme === 'light'
+    ? '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>'
+    : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+}
+(function initTheme(){
+  const saved = localStorage.getItem('theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', saved);
+  updateThemeIcon(saved);
+})();
 
-  showNotif('info', `Membaca file ${file.name}...`);
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try {
-      const wb = XLSX.read(e.target.result, { type: 'binary' });
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const data = XLSX.utils.sheet_to_json(ws, { defval: '' });
-      state[type] = data;
+/* ── UTILS ── */
+function pct(gr, qty){ return qty>0 ? Math.min(100, Math.round(gr/qty*100)) : 0; }
+function fmtN(n){ const num = parseFloat(n)||0; return num.toLocaleString('id-ID',{minimumFractionDigits:0,maximumFractionDigits:3}); }
+function fillColor(p){ return p>=100?'var(--green)':p>=50?'var(--amber)':'var(--red)'; }
 
-      // Show status
-      document.getElementById(`status-${type}`).classList.add('show');
-      document.getElementById(`status-${type}-name`).textContent = `${file.name} (${data.length} baris)`;
-      document.getElementById(`card-${type}`).classList.add('loaded');
+/* ── NORMALIZE API DATA ──
+   Coba berbagai kemungkinan struktur JSON dari Google Apps Script:
+   1. Array of objects langsung
+   2. {data: [...]}
+   3. {ships: [...]}
+   4. Array of arrays (spreadsheet rows)
+*/
+function normalizeData(raw){
+  let rows = [];
+  if(Array.isArray(raw)) rows = raw;
+  else if(raw && Array.isArray(raw.data)) rows = raw.data;
+  else if(raw && Array.isArray(raw.ships)) rows = raw.ships;
+  else if(raw && Array.isArray(raw.kapal)) rows = raw.kapal;
+  else { return null; } // format tidak dikenali
 
-      showNotif('success', `✓ ${file.name} berhasil dimuat (${data.length} baris)`);
-      checkReady();
-    } catch (err) {
-      showNotif('error', `Gagal membaca file: ${err.message}`);
+  if(rows.length === 0) return [];
+
+  // Deteksi apakah array of arrays (spreadsheet rows) atau array of objects
+  if(Array.isArray(rows[0])){
+    // Format spreadsheet: baris pertama = header
+    const headers = rows[0].map(h => String(h).toLowerCase().trim());
+    return rows.slice(1).map(row => {
+      const obj = {};
+      headers.forEach((h,i) => obj[h] = row[i]);
+      return mapShipObject(obj, headers);
+    }).filter(s => s.name);
+  } else {
+    return rows.map(obj => mapShipObject(obj, Object.keys(obj).map(k=>k.toLowerCase()))).filter(s=>s.name);
+  }
+}
+
+/* Petakan field object ke struktur internal, toleran terhadap variasi nama kolom */
+function mapShipObject(obj, _keys){
+  const get = (...candidates) => {
+    for(const c of candidates){
+      const key = Object.keys(obj).find(k=>k.toLowerCase().replace(/[\s_]/g,'')===c.replace(/[\s_]/g,''));
+      if(key !== undefined && obj[key] !== undefined && obj[key] !== '') return obj[key];
     }
+    return '';
   };
-  reader.readAsBinaryString(file);
-}
 
-function checkReady() {
-  const ready = state.stok && state.sto && state.so;
-  document.getElementById('btn-process').disabled = !ready;
-}
+  const name = get('namakapal','nama_kapal','ship','kapal','name','vessel','idkapal','id_kapal');
+  const qty  = parseFloat(get('qtypo','qty_po','totalmuatan','total_muatan','qty','muatan','quantitypo')) || 0;
+  const gr   = parseFloat(get('qtygr','qty_gr','totalbongkaran','total_bongkaran','gr','realisasi','bongkaran','kuantumgr')) || 0;
+  const sisa = qty - gr;
 
-// ===== PROCESS =====
-function processAll() {
-  document.getElementById('loading').classList.add('show');
-  document.getElementById('btn-process').disabled = true;
-
-  setTimeout(() => {
-    try {
-      processStok();
-      processSTO();
-      processSO();
-      buildRekap();
-      renderAll();
-      updateStats();
-
-      document.getElementById('stats-bar').style.display = 'grid';
-      document.getElementById('result-section').style.display = 'block';
-      document.getElementById('btn-download').disabled = false;
-      document.getElementById('btn-gsheet').disabled = false;
-
-      showNotif('success', `✓ Rekap selesai! ${state.rekapData.length} baris data rekap dihasilkan.`);
-    } catch (err) {
-      showNotif('error', `Error: ${err.message}`);
-      console.error(err);
-    }
-    document.getElementById('loading').classList.remove('show');
-    document.getElementById('btn-process').disabled = false;
-  }, 100);
-}
-
-function excelDateToStr(val) {
-  if (!val) return '';
-  if (typeof val === 'string') return val;
-  if (typeof val === 'number') {
-    // Excel serial date
-    const d = new Date((val - 25569) * 86400 * 1000);
-    return d.toLocaleDateString('id-ID');
+  // status otomatis jika tidak ada
+  let status = String(get('status','statusposto','status_po')||'').toLowerCase();
+  if(!status || status===''){
+    if(gr<=0) status='wait';
+    else if(gr>=qty) status='done';
+    else status='partial';
+  } else {
+    if(status.includes('selesai')||status.includes('done')||status.includes('close')||status.includes('gr')) status='done';
+    else if(status.includes('partial')||status.includes('sebagian')||status.includes('proses')) status='partial';
+    else status='wait';
   }
-  return String(val);
+
+  const sandar = (() => {
+    const v = String(get('sandar','sudahsandar','sudah_sandar','berlabuh')||'').toLowerCase();
+    if(v==='ya'||v==='yes'||v==='true'||v==='1') return true;
+    if(v==='tidak'||v==='no'||v==='false'||v==='0') return false;
+    // estimasi dari status & GR
+    return gr > 0 || status==='done';
+  })();
+
+  const produkRaw = get('produk','jenisMuatan','jenismuatan','jenis_muatan','product','namaproduk');
+  const doQty = parseFloat(get('qtydo','qty_do','do','kuantumdo')) || qty;
+
+  // Jika API sudah mengirim array products yang valid, gunakan langsung
+  // dengan normalisasi field (API pakai 'nama', 'do', 'gr', 'muatan')
+  let products;
+  const rawProds = obj.products;
+  if(Array.isArray(rawProds) && rawProds.length > 0){
+    products = rawProds.map(p => ({
+      nama:   p.nama   || p.name    || p.produk  || p.product || 'Muatan',
+      do:     parseFloat(p.do      || p.qty_do   || p.kuantumdo || p.do_qty || 0) || 0,
+      gr:     parseFloat(p.gr      || p.qty_gr   || p.kuantumgr || p.gr_qty || 0) || 0,
+      muatan: p.muatan || p.type    || p.jenis    || '',
+    }));
+  } else {
+    products = [{
+      nama:   produkRaw || get('kodeproduk','kode_produk') || 'Muatan',
+      do:     doQty,
+      gr,
+      muatan: get('jenismuatan','jenis_muatan','muatan','type') || '',
+    }];
+  }
+
+  const tujuanVal = get('tujuan','gudangtujuan','gudang_tujuan','planttujuan','plant_tujuan','destination','ke');
+  const apiId = get('id');
+  const uniqueId = apiId
+    ? String(apiId)
+    : (name + '_' + tujuanVal).replace(/[^a-z0-9]/gi,'_').replace(/_+/g,'_').toLowerCase();
+
+  return {
+    id: uniqueId,
+    name,
+    asal:       get('asal','plantasal','plant_asal','dari','origin','asalkapal'),
+    tujuan:     tujuanVal,
+    ekspeditur: get('ekspeditur','shipper','pengirim','ekspedisi'),
+    eta:        get('eta','etaarrival','deliverydate','delivery_date','tanggaltiba','tgl_tiba','tgleta'),
+    tglGR:      get('tglgr','tgl_gr','tglegr','tanggalgr','tanggal_gr','grdate','gr_date'),
+    tglGI:      get('tglgi','tgl_gi','tglegi','tanggalgi','tanggal_gi','gidate','gi_date'),
+    tglPO:      get('tglpo','tgl_po','tglposto','tgl_po_sto','tanggalpo','tanggal_po'),
+    keterangan: get('keterangan','catatan','note','notes','remark'),
+    muatan:     get('jenismuatan','jenis_muatan','muatan','tipmuatan','type'),
+    voyage:     parseInt(get('voyage','voyageke','jumlahvoyage'))||1,
+    nopo:       get('nopo','no_po','noposto','no_po_sto'),
+    status, sandar, qty, gr,
+    sisa: Math.max(0, sisa),
+    products,
+  };
 }
 
-function toNum(v) {
-  if (v === '' || v === null || v === undefined) return 0;
-  return parseFloat(String(v).replace(/,/g, '')) || 0;
+/* ── LOAD DATA ── */
+async function loadData(){
+  const btn = document.getElementById('refreshBtn');
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  btn.classList.add('spinning');
+  dot.className = 'status-dot dot-loading';
+  txt.textContent = 'Mengambil data terbaru...';
+  document.getElementById('shipList').innerHTML = '<div class="skeleton"></div><div class="skeleton" style="opacity:.7"></div><div class="skeleton" style="opacity:.5"></div>';
+
+  try {
+    const res = await fetch(API_URL, {mode:'cors'});
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const raw = await res.json();
+
+    const normalized = normalizeData(raw);
+
+    if(normalized === null || normalized.length === 0){
+      console.warn('Format API tidak dikenali atau data kosong:', raw);
+      dot.className = 'status-dot dot-err';
+      txt.textContent = normalized === null
+        ? 'Format data tidak dikenali — periksa struktur JSON dari Apps Script'
+        : 'Data kosong dari Google Sheets';
+      DATA = [];
+    } else {
+      DATA = normalized;
+      dot.className = 'status-dot dot-ok';
+      txt.textContent = `Data berhasil dimuat — ${DATA.length} kapal`;
+      document.getElementById('lastUpdate').textContent = new Date().toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+      document.getElementById('dataSource').textContent = 'Sumber: Google Sheets API';
+    }
+  } catch(e){
+    console.error('Fetch error:', e);
+    dot.className = 'status-dot dot-err';
+    txt.textContent = `Gagal memuat data: ${e.message}`;
+    DATA = [];
+  }
+
+  btn.classList.remove('spinning');
+  updateStats();
+  applyFilters();
 }
 
-// Process STOK
-function processStok() {
-  state.stokData = state.stok.map(r => ({
-    nama: r['Name 1'] || '',
-    plant: r['Plant'] || '',
-    sloc: r['Storage Location'] || '',
-    matDesc: r['Material Description'] || '',
-    material: String(r['Material'] || ''),
-    unrestricted: toNum(r['Unrestricted']),
-    uom: r['Base Unit of Measure'] || 'TON',
-    transit: toNum(r['Transit and Transfer']),
-    blocked: toNum(r['Blocked']),
-  }));
+/* ── STATS ── */
+function updateStats(){
+  const total = DATA.length;
+  const sandar = DATA.filter(s=>s.sandar).length;
+  const done = DATA.filter(s=>s.status==='done').length;
+  const pending = DATA.filter(s=>s.status==='partial'||s.status==='wait').length;
+  const ton = DATA.reduce((a,s)=>a+(s.qty||0),0);
+  document.getElementById('s-total').textContent = total;
+  document.getElementById('s-sandar').textContent = sandar;
+  document.getElementById('s-done').textContent = done;
+  document.getElementById('s-pending').textContent = pending;
+  document.getElementById('s-ton').textContent = ton>=1000 ? (ton/1000).toLocaleString('id-ID',{maximumFractionDigits:2})+'K' : fmtN(ton);
 }
 
-// Process STO - add Sisa STO column
-function processSTO() {
-  state.stoData = state.sto.map(r => {
-    const qtyPO = toNum(r['Qty. PO STO']);
-    const totalGI = toNum(r['Total GI']);
-    const sisaSTO = qtyPO - totalGI;
-    return {
-      noPO: r['No. PO STO'] || '',
-      tglPO: excelDateToStr(r['Tgl. PO STO']),
-      materialNo: String(r['Material No.'] || ''),
-      matDesc: r['Material Description'] || '',
-      qtyPO: qtyPO,
-      plantAsal: r['Nama Plant Asal'] || '',
-      provAsal: r['Provinsi Asal'] || '',
-      kodePlantTujuan: r['Kode Plant Tujuan'] || '',
-      plantTujuan: r['Nama Plant Tujuan'] || '',
-      provTujuan: r['Provinsi Tujuan'] || '',
-      ekspeditur: r['Nama Ekspeditur'] || '',
-      totalGI: totalGI,
-      totalGR: toNum(r['Total GR']),
-      totalIntransit: toNum(r['Total Intransit']),
-      status: r['Status PO STO'] || '',
-      sisaSTO: sisaSTO,
-    };
+/* ── RENDER ── */
+function statusBadge(s, sandar){
+  const anchor = sandar ? '<span class="badge badge-anchor">⚓ Sandar</span>' : '';
+  if(s==='done')    return anchor+'<span class="badge badge-done">✓ Selesai</span>';
+  if(s==='partial') return anchor+'<span class="badge badge-partial">~ Sebagian</span>';
+  return anchor+'<span class="badge badge-wait">✕ Belum</span>';
+}
+
+function buildCard(s, idx){
+  const p = pct(s.gr, s.qty);
+  const fc = fillColor(p);
+  const isOpen = openCards[s.id];
+  const sisa = s.sisa != null ? s.sisa : Math.max(0, (s.qty||0)-(s.gr||0));
+
+  const prodList = (s.products && s.products.length > 0)
+    ? s.products
+    : [{nama: s.muatan || 'Muatan', do: s.qty, gr: s.gr, muatan: s.muatan || '', tglGR: s.tglGR||''}];
+
+  const prods = prodList.map(pr=>{
+    const prDo  = parseFloat(pr.do)  || 0;
+    const prGr  = parseFloat(pr.gr)  || 0;
+    const pp = pct(prGr, prDo);
+    const prodSisa = Math.max(0, prDo - prGr);
+    // Deteksi jenis: CRH di nama produk = Curah, tidak ada nama = Inbag
+    const isCurah = (pr.nama||'').toUpperCase().includes('CRH');
+    const isInbag = !pr.nama || pr.nama==='Muatan';
+    const jenisLabel = pr.muatan==='Curah'||isCurah ? '<span style="background:rgba(59,130,246,0.15);color:var(--blue);border-radius:4px;padding:1px 6px;font-size:0.65rem;font-family:var(--font-mono)">CURAH</span>'
+                     : pr.muatan==='Inbag'||isInbag  ? '<span style="background:rgba(0,201,167,0.12);color:var(--teal);border-radius:4px;padding:1px 6px;font-size:0.65rem;font-family:var(--font-mono)">INBAG</span>'
+                     : pr.muatan ? `<span style="background:var(--bg3);color:var(--muted);border-radius:4px;padding:1px 6px;font-size:0.65rem;font-family:var(--font-mono)">${pr.muatan}</span>` : '';
+    const tglGRLine = pr.tglGR ? `<div style="font-size:0.67rem;color:var(--muted);margin-top:2px;font-family:var(--font-mono)">Tgl. GR: ${pr.tglGR}</div>` : '';
+    return `<div class="prod-item">
+      <div>
+        <div class="prod-name">${pr.nama||'Muatan'} ${jenisLabel}</div>
+        ${tglGRLine}
+      </div>
+      <div class="prod-right">
+        <div class="prod-do">${fmtN(prDo)} ton</div>
+        <div class="prod-gr">GR: ${fmtN(prGr)} ton</div>
+        ${prodSisa>0.01?`<div class="prod-sisa" style="color:var(--amber)">Sisa: ${fmtN(prodSisa)} ton</div>`:''}
+        <div class="prod-pbar"><div class="prod-pfill" style="width:${pp}%;background:${fillColor(pp)}"></div></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const sisaBlock = s.status==='partial'&&sisa>0.01 ? `
+    <div class="sisa-highlight">
+      <div>
+        <div class="sisa-label">⚠ Sisa muatan belum dibongkar</div>
+        <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;font-family:var(--font-mono)">dari total ${fmtN(s.qty)} ton PO</div>
+      </div>
+      <div class="sisa-value">${fmtN(sisa)} ton</div>
+    </div>` : '';
+
+  return `<div class="ship-card"
+    data-status="${s.status}"
+    data-sandar="${s.sandar}"
+    data-search="${(s.name+' '+(s.ekspeditur||'')+' '+(s.products||[]).map(x=>x.nama).join(' ')).toLowerCase()}"
+    style="animation-delay:${0.1+idx*0.05}s">
+    <div class="ship-row" onclick="toggleCard('${s.id}')">
+      <div>
+        <div class="sname">${s.name}</div>
+        <div class="sroute">
+          <span>${s.asal||'—'}</span>
+          <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          <span>${s.tujuan||'—'}</span>
+        </div>
+      </div>
+      <div>
+        <div class="cell-text">${s.ekspeditur||'—'}</div>
+        <div class="cell-sub">${s.muatan||''} · ${s.voyage||1}× voyage</div>
+      </div>
+      <div class="cell-text">${s.eta||'—'}</div>
+      <div class="cell-text">${fmtN(s.qty)}</div>
+      <div class="cell-text">${fmtN(s.gr)}</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">${statusBadge(s.status,s.sandar)}</div>
+      <div class="prog-cell">
+        <div class="prog-bar-wrap"><div class="prog-fill" style="width:${p}%;background:${fc}"></div></div>
+        <div class="prog-pct">${p}%</div>
+      </div>
+      <button class="chevron-btn${isOpen?' open':''}" id="chv-${s.id}" onclick="event.stopPropagation();toggleCard('${s.id}')" aria-label="Toggle">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+    </div>
+    <div class="detail-panel${isOpen?' open':''}" id="det-${s.id}">
+      <div class="detail-inner">
+        <div class="detail-grid">
+          <div class="det-section">
+            <h4>Detail produk &amp; realisasi bongkar</h4>
+            ${prods}
+            ${sisaBlock}
+          </div>
+          <div class="det-section">
+            <h4>Informasi pengiriman</h4>
+            <div class="info-rows">
+              <div class="info-row"><span class="info-key">Plant asal</span><span class="info-val">${s.asal||'—'}</span></div>
+              <div class="info-row"><span class="info-key">Gudang tujuan</span><span class="info-val">${s.tujuan||'—'}</span></div>
+              <div class="info-row"><span class="info-key">Ekspeditur</span><span class="info-val">${s.ekspeditur||'—'}</span></div>
+              <div class="info-row"><span class="info-key">Jenis muatan</span><span class="info-val">${s.muatan||'—'}</span></div>
+              <div class="info-row"><span class="info-key">Jumlah voyage</span><span class="info-val">${s.voyage||1}×</span></div>
+              <div class="info-row"><span class="info-key">Tgl. PO STO</span><span class="info-val" style="font-family:var(--font-mono);font-size:0.75rem">${s.tglPO||'—'}</span></div>
+              <div class="info-row"><span class="info-key">ETA / Delivery</span><span class="info-val">${s.eta||'—'}</span></div>
+              <div class="info-row"><span class="info-key">Tgl. GI (Plant Asal)</span><span class="info-val" style="color:var(--muted)">${s.tglGI||'—'}</span></div>
+              <div class="info-row"><span class="info-key">Tgl. Penerimaan (GR)</span><span class="info-val" style="color:var(--teal)">${s.tglGR||'—'}</span></div>
+              <div class="info-row"><span class="info-key">No. PO STO</span><span class="info-val" style="font-family:var(--font-mono);font-size:0.75rem">${s.nopo||'—'}</span></div>
+              <div class="info-row"><span class="info-key">Qty PO (ton)</span><span class="info-val">${fmtN(s.qty)}</span></div>
+              <div class="info-row"><span class="info-key">Qty GR (ton)</span><span class="info-val">${fmtN(s.gr)}</span></div>
+              <div class="info-row"><span class="info-key">Sisa bongkar</span><span class="info-val" style="color:${sisa>0.01?'var(--amber)':'var(--green)'}">${fmtN(sisa)} ton</span></div>
+              <div class="info-row"><span class="info-key">Realisasi</span><span class="info-val" style="color:${fc}">${p}%</span></div>
+            </div>
+            ${s.keterangan?`<div class="keterangan-box"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>${s.keterangan}</div>`:''}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function toggleCard(id){
+  openCards[id] = !openCards[id];
+  const det = document.getElementById('det-'+id);
+  const chv = document.getElementById('chv-'+id);
+  if(det) det.classList.toggle('open', !!openCards[id]);
+  if(chv) chv.classList.toggle('open', !!openCards[id]);
+}
+
+function render(list){
+  const el = document.getElementById('shipList');
+  const nr = document.getElementById('noResult');
+  if(!list||list.length===0){ el.innerHTML=''; nr.style.display='block'; return; }
+  nr.style.display='none';
+  el.innerHTML = list.map((s,i)=>buildCard(s,i)).join('');
+}
+
+function applyFilters(){
+  const q = (document.getElementById('searchInput').value||'').toLowerCase();
+  const filtered = DATA.filter(s=>{
+    const matchSearch = !q ||
+      (s.name||'').toLowerCase().includes(q) ||
+      (s.ekspeditur||'').toLowerCase().includes(q) ||
+      (s.products||[]).some(p=>(p.nama||'').toLowerCase().includes(q));
+    const matchFilter =
+      activeFilter==='all' ||
+      (activeFilter==='done'&&s.status==='done') ||
+      (activeFilter==='pending'&&(s.status==='partial'||s.status==='wait')) ||
+      (activeFilter==='sandar'&&s.sandar);
+    return matchSearch && matchFilter;
   });
+  render(filtered);
 }
 
-// Process SO - add Sisa SO column
-function processSO() {
-  state.soData = state.so.map(r => {
-    const qtySO = toNum(r['Quantity SO']);
-    const pgiQty = toNum(r['PGI qty']);
-    const sisaSO = qtySO - pgiQty;
-    return {
-      tglSO: excelDateToStr(r['Tanggal SO Dibuat']),
-      noMaterial: String(r['Nomor Material'] || ''),
-      matDesc: r['Deskripsi Material'] || '',
-      qtySO: qtySO,
-      outstandingSO: toNum(r['Outstanding SO']),
-      salesOffice: r['Deskripsi Sales Office'] || '',
-      plantSO: r['Plant SO'] || '',
-      gudangSO: r['Gudang SO Deskripsi'] || '',
-      noSO: r['Nomor Sales Order'] || '',
-      distributor: r['Nama Distributor'] || '',
-      pgiQty: pgiQty,
-      qtyDO: toNum(r['Quantity DO']),
-      qtySO_DO: toNum(r['Quantity SO-DO']),
-      batasAkhir: excelDateToStr(r['Batas Akhir Pengambilan']),
-      status: r['Status SO'] || '',
-      sisaSO: sisaSO,
-    };
-  });
+function setFilter(f, btn){
+  activeFilter = f;
+  document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  applyFilters();
 }
 
-// Build Rekap - grouped by Plant + Material
-function buildRekap() {
-  // Group STOK by Plant + Material (aggregate)
-  const stokMap = {};
-  for (const r of state.stokData) {
-    const key = `${r.plant}|${r.material}`;
-    if (!stokMap[key]) {
-      stokMap[key] = { plant: r.plant, material: r.material, matDesc: r.matDesc, uom: r.uom, unrestricted: 0, transit: 0, blocked: 0, nama: r.nama };
-    }
-    stokMap[key].unrestricted += r.unrestricted;
-    stokMap[key].transit += r.transit;
-    stokMap[key].blocked += r.blocked;
-    if (r.nama) stokMap[key].nama = r.nama; // prefer non-empty
-  }
+document.getElementById('searchInput').addEventListener('input', applyFilters);
 
-  // Group STO by KodePlantTujuan + materialNo
-  const stoMap = {};
-  for (const r of state.stoData) {
-    const key = `${r.kodePlantTujuan}|${r.materialNo}`;
-    if (!stoMap[key]) {
-      stoMap[key] = { qtyPO: 0, gi: 0, gr: 0, sisaSTO: 0 };
-    }
-    stoMap[key].qtyPO += r.qtyPO;
-    stoMap[key].gi += r.totalGI;
-    stoMap[key].gr += r.totalGR;
-    stoMap[key].sisaSTO += r.sisaSTO;
-  }
-
-  // Group SO by plantSO + noMaterial
-  const soMap = {};
-  for (const r of state.soData) {
-    const key = `${r.plantSO}|${r.noMaterial}`;
-    if (!soMap[key]) {
-      soMap[key] = { qtySO: 0, pgiQty: 0, qtyDO: 0, qtySO_DO: 0, sisaSO: 0 };
-    }
-    soMap[key].qtySO += r.qtySO;
-    soMap[key].pgiQty += r.pgiQty;
-    soMap[key].qtyDO += r.qtyDO;
-    soMap[key].qtySO_DO += r.qtySO_DO;
-    soMap[key].sisaSO += r.sisaSO;
-  }
-
-  // Build rekap rows from all unique plant+material combinations
-  const allKeys = new Set([
-    ...Object.keys(stokMap),
-    ...Object.keys(stoMap),
-    ...Object.keys(soMap)
-  ]);
-
-  state.rekapData = [];
-  for (const key of allKeys) {
-    const [plant, material] = key.split('|');
-    const plantInfo = dataPlant[plant] || { produsen: '—', provinsi: '—', nama: '—' };
-
-    // Skip rows where provinsi is blank or placeholder
-    if (!plantInfo.provinsi || plantInfo.provinsi === '—') continue;
-    const stok = stokMap[key] || {};
-    const sto = stoMap[key] || {};
-    const soD = soMap[key] || {};
-
-    // Get material description - prefer from stok, fallback stoMap
-    let matDesc = stok.matDesc || '';
-    if (!matDesc) {
-      // search in sto
-      const stoRow = state.stoData.find(r => r.materialNo === material);
-      if (stoRow) matDesc = stoRow.matDesc;
-    }
-    if (!matDesc) {
-      const soRow = state.soData.find(r => r.noMaterial === material);
-      if (soRow) matDesc = soRow.matDesc;
-    }
-
-    const nama = stok.nama || plantInfo.nama;
-    const longlad = plantInfo.longlad || '';
-    const sisaSTO = (sto.qtyPO || 0) - (sto.gi || 0);
-    const sisaSO = (soD.qtySO || 0) - (soD.pgiQty || 0);
-
-    state.rekapData.push({
-      produsen: plantInfo.produsen,
-      provinsi: plantInfo.provinsi,
-      longlad: longlad,
-      namaGudang: nama,
-      plant: plant,
-      material: material,
-      matDesc: matDesc,
-      uom: stok.uom || 'TON',
-      unrestricted: stok.unrestricted || 0,
-      intransit: stok.transit || 0,
-      blocked: stok.blocked || 0,
-      qtyPO_STO: sto.qtyPO || 0,
-      gi: sto.gi || 0,
-      gr: sto.gr || 0,
-      sisaSTO: sisaSTO,
-      qtySO: soD.qtySO || 0,
-      pgiQty: soD.pgiQty || 0,
-      qtyDO: soD.qtyDO || 0,
-      soDO: soD.qtySO_DO || 0,
-      sisaSO: sisaSO,
-    });
-  }
-
-  // Sort by produsen, provinsi, plant, material
-  state.rekapData.sort((a, b) => {
-    return (a.produsen + a.provinsi + a.plant + a.material)
-      .localeCompare(b.produsen + b.provinsi + b.plant + b.material);
-  });
+function toggleExportMenu(e){
+  e.stopPropagation();
+  document.getElementById('exportMenu').classList.toggle('open');
 }
+document.addEventListener('click', () => document.getElementById('exportMenu').classList.remove('open'));
 
-// ===== RENDER =====
-function n(v, dec = 3) {
-  if (v === 0) return '<span class="num-zero">0</span>';
-  const abs = Math.abs(v);
-  const formatted = abs.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: dec });
-  if (v < 0) return `<span class="num-negative">-${formatted}</span>`;
-  return `<span class="num-positive">${formatted}</span>`;
-}
-
-function statusBadge(status) {
-  if (!status) return '';
-  const s = status.toUpperCase();
-  if (s.includes('FULLY') || s.includes('COMPLETELY')) return `<span class="badge badge-success">${status}</span>`;
-  if (s.includes('PARTIAL')) return `<span class="badge badge-warning">${status}</span>`;
-  if (s.includes('NOT YET') || s.includes('NOT')) return `<span class="badge badge-danger">${status}</span>`;
-  return `<span class="badge badge-info">${status}</span>`;
-}
-
-function renderAll() {
-  renderRekap(state.rekapData);
-  renderStok(state.stokData);
-  renderSTO(state.stoData);
-  renderSO(state.soData);
-  buildFilters();
-  document.getElementById('cnt-rekap').textContent = state.rekapData.length;
-  document.getElementById('cnt-stok').textContent = state.stokData.length;
-  document.getElementById('cnt-sto').textContent = state.stoData.length;
-  document.getElementById('cnt-so').textContent = state.soData.length;
-}
-
-function renderRekap(data) {
-  const tb = document.getElementById('body-rekap');
-  if (!data.length) {
-    tb.innerHTML = `<tr><td colspan="19"><div class="empty-state"><div class="empty-icon">📭</div><p>Tidak ada data</p></div></td></tr>`;
-    return;
-  }
-  tb.innerHTML = data.map(r => `
-    <tr>
-      <td>${r.produsen}</td>
-      <td>${r.provinsi}</td>
-      <td style="font-family:'IBM Plex Mono',monospace;font-size:10px">${r.longlad}</td>
-      <td>${r.namaGudang}</td>
-      <td style="font-family:'IBM Plex Mono',monospace;font-size:11px">${r.plant}</td>
-      <td style="font-family:'IBM Plex Mono',monospace;font-size:11px">${r.material}</td>
-      <td>${r.matDesc}</td>
-      <td>${r.uom}</td>
-      <td class="num-cell">${n(r.unrestricted)}</td>
-      <td class="num-cell">${n(r.intransit)}</td>
-      <td class="num-cell">${n(r.blocked)}</td>
-      <td class="num-cell">${n(r.qtyPO_STO)}</td>
-      <td class="num-cell">${n(r.gi)}</td>
-      <td class="num-cell">${n(r.gr)}</td>
-      <td class="num-cell highlight-col">${n(r.sisaSTO)}</td>
-      <td class="num-cell">${n(r.qtySO)}</td>
-      <td class="num-cell">${n(r.pgiQty)}</td>
-      <td class="num-cell">${n(r.qtyDO)}</td>
-      <td class="num-cell">${n(r.soDO)}</td>
-      <td class="num-cell highlight-col2">${n(r.sisaSO)}</td>
-    </tr>`).join('');
-}
-
-function renderStok(data) {
-  const tb = document.getElementById('body-stok');
-  if (!data.length) { tb.innerHTML = `<tr><td colspan="9"><div class="empty-state"><p>Tidak ada data</p></div></td></tr>`; return; }
-  tb.innerHTML = data.map(r => `
-    <tr>
-      <td>${r.nama}</td>
-      <td>${r.plant}</td>
-      <td>${r.sloc}</td>
-      <td>${r.matDesc}</td>
-      <td>${r.material}</td>
-      <td class="num-cell">${n(r.unrestricted)}</td>
-      <td>${r.uom}</td>
-      <td class="num-cell">${n(r.transit)}</td>
-      <td class="num-cell">${n(r.blocked)}</td>
-    </tr>`).join('');
-}
-
-function renderSTO(data) {
-  const tb = document.getElementById('body-sto');
-  if (!data.length) { tb.innerHTML = `<tr><td colspan="16"><div class="empty-state"><p>Tidak ada data</p></div></td></tr>`; return; }
-  tb.innerHTML = data.map(r => `
-    <tr>
-      <td style="font-family:'IBM Plex Mono',monospace">${r.noPO}</td>
-      <td>${r.tglPO}</td>
-      <td>${r.materialNo}</td>
-      <td>${r.matDesc}</td>
-      <td class="num-cell">${n(r.qtyPO)}</td>
-      <td>${r.plantAsal}</td>
-      <td>${r.provAsal}</td>
-      <td>${r.kodePlantTujuan}</td>
-      <td>${r.plantTujuan}</td>
-      <td>${r.provTujuan}</td>
-      <td>${r.ekspeditur}</td>
-      <td class="num-cell">${n(r.totalGI)}</td>
-      <td class="num-cell">${n(r.totalGR)}</td>
-      <td class="num-cell">${n(r.totalIntransit)}</td>
-      <td>${statusBadge(r.status)}</td>
-      <td class="num-cell highlight-col">${n(r.sisaSTO)}</td>
-    </tr>`).join('');
-}
-
-function renderSO(data) {
-  const tb = document.getElementById('body-so');
-  if (!data.length) { tb.innerHTML = `<tr><td colspan="16"><div class="empty-state"><p>Tidak ada data</p></div></td></tr>`; return; }
-  tb.innerHTML = data.map(r => `
-    <tr>
-      <td>${r.tglSO}</td>
-      <td>${r.noMaterial}</td>
-      <td>${r.matDesc}</td>
-      <td class="num-cell">${n(r.qtySO)}</td>
-      <td class="num-cell">${n(r.outstandingSO)}</td>
-      <td>${r.salesOffice}</td>
-      <td>${r.plantSO}</td>
-      <td>${r.gudangSO}</td>
-      <td style="font-family:'IBM Plex Mono',monospace">${r.noSO}</td>
-      <td>${r.distributor}</td>
-      <td class="num-cell">${n(r.pgiQty)}</td>
-      <td class="num-cell">${n(r.qtyDO)}</td>
-      <td class="num-cell">${n(r.qtySO_DO)}</td>
-      <td>${r.batasAkhir}</td>
-      <td>${statusBadge(r.status)}</td>
-      <td class="num-cell highlight-col2">${n(r.sisaSO)}</td>
-    </tr>`).join('');
-}
-
-// ===== FILTERS =====
-function buildFilters() {
-  const provSet = new Set(state.rekapData.map(r => r.provinsi).filter(Boolean));
-  const produsenSet = new Set(state.rekapData.map(r => r.produsen).filter(Boolean));
-  const matSet = new Set(state.rekapData.map(r => r.matDesc).filter(Boolean));
-
-  fillSelect('filter-rekap-provinsi', [...provSet].sort(), 'Semua Provinsi');
-  fillSelect('filter-rekap-produsen', [...produsenSet].sort(), 'Semua Produsen');
-  fillSelect('filter-rekap-material', [...matSet].sort(), 'Semua Material');
-}
-
-function fillSelect(id, options, placeholder) {
-  const sel = document.getElementById(id);
-  sel.innerHTML = `<option value="">${placeholder}</option>` + options.map(o => `<option>${o}</option>`).join('');
-}
-
-function filterTable(type) {
-  if (type === 'rekap') {
-    const q = document.getElementById('filter-rekap').value.toLowerCase();
-    const prov = document.getElementById('filter-rekap-provinsi').value;
-    const prod = document.getElementById('filter-rekap-produsen').value;
-    const mat = document.getElementById('filter-rekap-material').value;
-    const filtered = state.rekapData.filter(r =>
-      (!q || `${r.namaGudang} ${r.matDesc} ${r.plant} ${r.material}`.toLowerCase().includes(q)) &&
-      (!prov || r.provinsi === prov) &&
-      (!prod || r.produsen === prod) &&
-      (!mat || r.matDesc === mat)
-    );
-    renderRekap(filtered);
-  } else if (type === 'stok') {
-    const q = document.getElementById('filter-stok').value.toLowerCase();
-    const filtered = state.stokData.filter(r =>
-      !q || `${r.nama} ${r.matDesc} ${r.plant} ${r.material}`.toLowerCase().includes(q)
-    );
-    renderStok(filtered);
-  } else if (type === 'sto') {
-    const q = document.getElementById('filter-sto').value.toLowerCase();
-    const st = document.getElementById('filter-sto-status').value;
-    const filtered = state.stoData.filter(r =>
-      (!q || `${r.plantTujuan} ${r.matDesc} ${r.noPO} ${r.ekspeditur}`.toLowerCase().includes(q)) &&
-      (!st || r.status === st)
-    );
-    renderSTO(filtered);
-  } else if (type === 'so') {
-    const q = document.getElementById('filter-so').value.toLowerCase();
-    const st = document.getElementById('filter-so-status').value;
-    const filtered = state.soData.filter(r =>
-      (!q || `${r.gudangSO} ${r.matDesc} ${r.distributor} ${r.noSO}`.toLowerCase().includes(q)) &&
-      (!st || r.status === st)
-    );
-    renderSO(filtered);
-  }
-}
-
-// ===== SORT =====
-function sortTable(tableId, colIdx) {
-  const key = `${tableId}-${colIdx}`;
-  const current = state.sortState[key];
-  const asc = current !== 'asc';
-  state.sortState = {};
-  state.sortState[key] = asc ? 'asc' : 'desc';
-
-  // Update header classes
-  const tbl = document.getElementById(`tbl-${tableId}`);
-  tbl.querySelectorAll('th').forEach((th, i) => {
-    th.classList.remove('sort-asc', 'sort-desc');
-    if (i === colIdx) th.classList.add(asc ? 'sort-asc' : 'sort-desc');
-  });
-
-  const tb = tbl.querySelector('tbody');
-  const rows = [...tb.querySelectorAll('tr')];
-  rows.sort((a, b) => {
-    const av = a.cells[colIdx]?.textContent?.trim() || '';
-    const bv = b.cells[colIdx]?.textContent?.trim() || '';
-    const an = parseFloat(av.replace(/[^0-9.-]/g,''));
-    const bn = parseFloat(bv.replace(/[^0-9.-]/g,''));
-    if (!isNaN(an) && !isNaN(bn)) return asc ? an - bn : bn - an;
-    return asc ? av.localeCompare(bv, 'id') : bv.localeCompare(av, 'id');
-  });
-  rows.forEach(r => tb.appendChild(r));
-}
-
-// ===== STATS =====
-function updateStats() {
-  const gudangSet = new Set(state.rekapData.map(r => r.plant));
-  const matSet = new Set(state.rekapData.map(r => r.material));
-  document.getElementById('stat-gudang').textContent = gudangSet.size;
-  document.getElementById('stat-material').textContent = matSet.size;
-  document.getElementById('stat-sto-rows').textContent = state.stoData.length;
-  document.getElementById('stat-so-rows').textContent = state.soData.length;
-}
-
-// ===== TABS =====
-function switchTab(id, btn) {
-  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById(`tab-${id}`).classList.add('active');
-  btn.classList.add('active');
-}
-
-// ===== DOWNLOAD EXCEL =====
-function downloadExcel() {
-  if (!state.rekapData.length) return;
+/* ── EXPORT EXCEL ── */
+function exportExcel(){
+  document.getElementById('exportMenu').classList.remove('open');
+  if(typeof XLSX === 'undefined'){ alert('Library Excel belum siap, coba lagi.'); return; }
 
   const wb = XLSX.utils.book_new();
 
-  // --- Helper: buat sheet lean (nilai numerik asli, string dipotong) ---
-  function makeSheet(rows) {
-    // Konversi nilai: angka tetap number, string koordinat (mengandung koma+spasi) tetap string
-    const clean = rows.map(row => row.map(v => {
-      if (typeof v === 'number') return v;
-      const s = String(v).trim();
-      if (s === '') return v;
-      // Longlad mengandung ", " — jangan dikonversi ke number
-      if (s.includes(', ') || s.includes(',')) return s;
-      const n = parseFloat(s);
-      if (!isNaN(n) && s !== '') return n;
-      return (s.length > 100) ? s.slice(0, 100) : s;
-    }));
-    return XLSX.utils.aoa_to_sheet(clean);
-  }
-
-  // Sheet HASIL REKAP
-  const rekapRows = [
-    ['Produsen','Provinsi','Longlad','Nama Gudang','Plant','Material','Material Description','UoM',
-     'Unrestricted','Intransit','Blocked',
-     'Qty PO STO','GI','GR','Sisa STO',
-     'Qty SO','PGI Qty','Qty DO','SO-DO','Sisa SO']
-  ];
-  for (const r of state.rekapData) {
-    rekapRows.push([
-      r.produsen, r.provinsi, r.longlad, r.namaGudang, r.plant, r.material, r.matDesc, r.uom,
-      r.unrestricted, r.intransit, r.blocked,
-      r.qtyPO_STO, r.gi, r.gr, r.sisaSTO,
-      r.qtySO, r.pgiQty, r.qtyDO, r.soDO, r.sisaSO
-    ]);
-  }
-  const wsRekap = makeSheet(rekapRows);
-  wsRekap['!cols'] = [
-    {wch:8},{wch:10},{wch:35},{wch:25},{wch:7},{wch:9},{wch:28},{wch:4},
-    {wch:11},{wch:11},{wch:9},
-    {wch:11},{wch:9},{wch:9},{wch:9},
-    {wch:9},{wch:9},{wch:9},{wch:8},{wch:9}
-  ];
-  XLSX.utils.book_append_sheet(wb, wsRekap, 'HASIL REKAP');
-
-  // Sheet STOK & INTRANSIT
-  const stokRows = [['Nama Gudang','Plant','Lok. Simpan','Deskripsi Material','Material','Unrestricted','UoM','Transit','Blocked']];
-  for (const r of state.stokData) stokRows.push([r.nama, r.plant, r.sloc, r.matDesc, r.material, r.unrestricted, r.uom, r.transit, r.blocked]);
-  XLSX.utils.book_append_sheet(wb, makeSheet(stokRows), 'STOK&INTRANSIT');
-
-  // Sheet STO
-  const stoRows = [['No. PO STO','Tgl. PO STO','Material No.','Deskripsi Material','Qty. PO STO','Plant Asal','Prov. Asal','Kode Plant Tujuan','Plant Tujuan','Prov. Tujuan','Ekspeditur','Total GI','Total GR','Intransit','Status','Sisa STO']];
-  for (const r of state.stoData) stoRows.push([r.noPO, r.tglPO, r.materialNo, r.matDesc, r.qtyPO, r.plantAsal, r.provAsal, r.kodePlantTujuan, r.plantTujuan, r.provTujuan, r.ekspeditur, r.totalGI, r.totalGR, r.totalIntransit, r.status, r.sisaSTO]);
-  XLSX.utils.book_append_sheet(wb, makeSheet(stoRows), 'STO');
-
-  // Sheet SO
-  const soRows = [['Tgl. SO','No. Material','Deskripsi Material','Qty SO','Outstanding SO','Sales Office','Plant SO','Gudang SO','No. SO','Distributor','PGI Qty','Qty DO','SO-DO','Batas Akhir','Status SO','Sisa SO']];
-  for (const r of state.soData) soRows.push([r.tglSO, r.noMaterial, r.matDesc, r.qtySO, r.outstandingSO, r.salesOffice, r.plantSO, r.gudangSO, r.noSO, r.distributor, r.pgiQty, r.qtyDO, r.qtySO_DO, r.batasAkhir, r.status, r.sisaSO]);
-  XLSX.utils.book_append_sheet(wb, makeSheet(soRows), 'SO');
-
-  const ts = new Date().toISOString().slice(0,10).replace(/-/g,'');
-  // compression: true → pakai ZIP deflate, turunkan ukuran signifikan
-  XLSX.writeFile(wb, `REKAP_PUPUK_${ts}.xlsx`, { compression: true, bookType: 'xlsx' });
-  showNotif('success', '✓ File Excel berhasil diunduh!');
-}
-
-// ===== RESET =====
-function resetAll() {
-  state.stok = null; state.sto = null; state.so = null;
-  state.rekapData = []; state.stoData = []; state.soData = []; state.stokData = [];
-  ['stok','sto','so'].forEach(t => {
-    document.getElementById(`file-${t}`).value = '';
-    document.getElementById(`status-${t}`).classList.remove('show');
-    document.getElementById(`card-${t}`).classList.remove('loaded');
-  });
-  document.getElementById('btn-process').disabled = true;
-  document.getElementById('btn-download').disabled = true;
-  document.getElementById('btn-gsheet').disabled = true;
-  document.getElementById('stats-bar').style.display = 'none';
-  document.getElementById('result-section').style.display = 'none';
-  showNotif('info', 'Reset berhasil');
-}
-
-// ===== NOTIFICATION =====
-let notifTimer;
-function showNotif(type, msg) {
-  const el = document.getElementById('notif');
-  el.className = `notif ${type} show`;
-  el.innerHTML = msg;
-  clearTimeout(notifTimer);
-  notifTimer = setTimeout(() => el.classList.remove('show'), 3500);
-}
-
-// ===== DRAG & DROP =====
-['zone-stok','zone-sto','zone-so'].forEach(zoneId => {
-  const zone = document.getElementById(zoneId);
-  const type = zoneId.split('-')[1];
-  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
-  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
-  zone.addEventListener('drop', e => {
-    e.preventDefault();
-    zone.classList.remove('dragover');
-    const file = e.dataTransfer.files[0];
-    if (file) {
-      const input = zone.querySelector('input[type="file"]');
-      const dt = new DataTransfer();
-      dt.items.add(file);
-      input.files = dt.files;
-      loadFile(type, input);
-    }
-  });
-});
-
-// ===== GOOGLE SHEETS =====
-function openGsheetModal() {
-  document.getElementById('gsheet-modal').classList.add('show');
-}
-
-function closeGsheetModal() {
-  document.getElementById('gsheet-modal').classList.remove('show');
-  document.getElementById('send-progress').classList.remove('show');
-  document.getElementById('btn-send-gsheet').disabled = false;
-  document.getElementById('btn-send-gsheet').innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg> Kirim Sekarang';
-}
-
-function copyAppsScript() {
-  const code = document.getElementById('apps-script-code').textContent;
-  navigator.clipboard.writeText(code).then(() => {
-    const btn = document.getElementById('copy-script-btn');
-    btn.textContent = '✓ Copied!';
-    btn.style.color = '#34a853';
-    setTimeout(() => { btn.textContent = 'Copy'; btn.style.color = ''; }, 2000);
-  });
-}
-
-async function sendToGsheet() {
-  const url = document.getElementById('gsheet-url').value.trim();
-  const sheetName = document.getElementById('gsheet-sheetname').value.trim() || 'HASIL REKAP';
-
-  if (!url) {
-    showNotif('error', 'Masukkan Web App URL terlebih dahulu');
-    return;
-  }
-  if (!url.startsWith('https://script.google.com')) {
-    showNotif('error', 'URL tidak valid. Harus dari script.google.com');
-    return;
-  }
-  if (!state.rekapData.length) {
-    showNotif('error', 'Tidak ada data rekap untuk dikirim');
-    return;
-  }
-
-  const btn = document.getElementById('btn-send-gsheet');
-  btn.disabled = true;
-  btn.innerHTML = '<div class="spinner" style="width:12px;height:12px;border-width:2px"></div> Mengirim...';
-
-  const progress = document.getElementById('send-progress');
-  const fill = document.getElementById('progress-fill');
-  const progressText = document.getElementById('send-progress-text');
-  progress.classList.add('show');
-
-  // Build rows: header + data
-  const header = ['Produsen','Provinsi','Longlad','Nama Gudang','Plant','Material',
-    'Material Description','UoM','Unrestricted','Intransit','Blocked',
-    'Qty PO STO','GI','GR','Sisa STO','Qty SO','PGI Qty','Qty DO','SO-DO','Sisa SO'];
-
-  const rows = [header];
-  for (const r of state.rekapData) {
+  // ── Sheet 1: Rekap per Kapal ──
+  const hdr = ['Nama Kapal','No. PO STO','Tgl. PO STO','Asal','Gudang Tujuan','Ekspeditur','ETA','Tgl. GI (Plant Asal)','Tgl. GR (Penerimaan)','Status','Jenis Muatan','Voyage','Qty PO (ton)','Qty GR (ton)','Sisa (ton)','Realisasi (%)','Keterangan'];
+  const rows = [hdr];
+  DATA.forEach(s => {
+    const st   = s.status==='done'?'Selesai':s.status==='partial'?'Sebagian':'Belum diterima';
+    const sisa = Math.max(0,(s.qty||0)-(s.gr||0));
     rows.push([
-      r.produsen, r.provinsi, r.longlad, r.namaGudang, r.plant, r.material, r.matDesc, r.uom,
-      r.unrestricted, r.intransit, r.blocked,
-      r.qtyPO_STO, r.gi, r.gr, r.sisaSTO,
-      r.qtySO, r.pgiQty, r.qtyDO, r.soDO, r.sisaSO
+      s.name, s.nopo||'', s.tglPO||'', s.asal||'', s.tujuan||'', s.ekspeditur||'',
+      s.eta||'', s.tglGI||'', s.tglGR||'', st, s.muatan||'', s.voyage||1,
+      parseFloat((s.qty||0).toFixed(3)), parseFloat((s.gr||0).toFixed(3)),
+      parseFloat(sisa.toFixed(3)), pct(s.gr,s.qty)+'%', s.keterangan||''
     ]);
-  }
-
-  // Animate progress
-  let pct = 0;
-  const timer = setInterval(() => {
-    pct = Math.min(pct + 8, 85);
-    fill.style.width = pct + '%';
-  }, 200);
-
-  progressText.textContent = `Mengirim ${rows.length - 1} baris ke "${sheetName}"...`;
-
-  try {
-    const resp = await fetch(url, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sheetName, rows })
+    (s.products||[]).forEach(pr => {
+      const ps = Math.max(0,(pr.do||0)-(pr.gr||0));
+      rows.push([
+        '  └ '+pr.nama, '', '', '', '', '', '', pr.tglGI||'', pr.tglGR||'', '',
+        pr.muatan||'', '',
+        parseFloat((pr.do||0).toFixed(3)), parseFloat((pr.gr||0).toFixed(3)),
+        parseFloat(ps.toFixed(3)), pct(pr.gr,pr.do)+'%', ''
+      ]);
     });
+  });
+  const ws1 = XLSX.utils.aoa_to_sheet(rows);
+  ws1['!cols'] = [22,14,13,26,26,22,13,14,14,13,11,8,13,13,12,12,28].map(w=>({wch:w}));
+  ws1['!freeze'] = { xSplit:0, ySplit:1 };
+  XLSX.utils.book_append_sheet(wb, ws1, 'Rekap Kapal');
 
-    clearInterval(timer);
-    fill.style.width = '100%';
-    progressText.textContent = '✓ Data berhasil dikirim!';
-    progressText.style.color = '#34a853';
+  // ── Sheet 2: Detail Produk flat ──
+  const hdr2 = ['Nama Kapal','No. PO STO','Tgl. PO STO','Gudang Tujuan','Produk','Jenis Muatan','Qty DO (ton)','Qty GR (ton)','Sisa (ton)','Realisasi (%)','Tgl. GI (Plant Asal)','Tgl. GR (Penerimaan)'];
+  const rows2 = [hdr2];
+  DATA.forEach(s => {
+    (s.products||[]).forEach(pr => {
+      const ps = Math.max(0,(pr.do||0)-(pr.gr||0));
+      rows2.push([
+        s.name, s.nopo||'', s.tglPO||'', s.tujuan||'', pr.nama||'', pr.muatan||'',
+        parseFloat((pr.do||0).toFixed(3)), parseFloat((pr.gr||0).toFixed(3)),
+        parseFloat(ps.toFixed(3)), pct(pr.gr,pr.do)+'%', pr.tglGI||'', pr.tglGR||''
+      ]);
+    });
+  });
+  const ws2 = XLSX.utils.aoa_to_sheet(rows2);
+  ws2['!cols'] = [22,14,13,26,34,11,13,13,12,12,14,14].map(w=>({wch:w}));
+  ws2['!freeze'] = { xSplit:0, ySplit:1 };
+  XLSX.utils.book_append_sheet(wb, ws2, 'Detail Produk');
 
-    setTimeout(() => {
-      closeGsheetModal();
-      showNotif('success', `✓ ${rows.length - 1} baris rekap berhasil dikirim ke Google Sheets!`);
-      progressText.style.color = '';
-    }, 1000);
-
-  } catch (err) {
-    clearInterval(timer);
-    fill.style.width = '100%';
-    fill.style.background = 'var(--danger)';
-    progressText.textContent = 'Gagal: ' + err.message;
-    progressText.style.color = 'var(--danger)';
-    btn.disabled = false;
-    btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg> Coba Lagi';
-    showNotif('error', 'Gagal mengirim: ' + err.message);
-  }
+  const ts = new Date().toLocaleDateString('id-ID',{day:'2-digit',month:'2-digit',year:'numeric'}).replace(/\//g,'-');
+  XLSX.writeFile(wb, `Rekap_Kapal_Lampung_${ts}.xlsx`);
 }
 
-// Close modal on overlay click
-document.getElementById('gsheet-modal').addEventListener('click', function(e) {
-  if (e.target === this) closeGsheetModal();
-});
+/* ── EXPORT PDF — TEMA TERANG ── */
+function exportPDF(){
+  document.getElementById('exportMenu').classList.remove('open');
+  if(typeof window.jspdf === 'undefined'){ alert('Library PDF belum siap, coba lagi.'); return; }
+  const { jsPDF } = window.jspdf;
 
+  const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
+  const ts  = new Date().toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'});
+
+  // Header terang
+  doc.setFillColor(0, 122, 104); // teal gelap
+  doc.rect(0, 0, 297, 26, 'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(13);
+  doc.setFont('helvetica','bold');
+  doc.text('Dashboard Penerimaan Kapal — Lampung', 14, 11);
+  doc.setFontSize(8);
+  doc.setFont('helvetica','normal');
+  doc.text(`Dicetak: ${ts}   |   Total: ${DATA.length} kapal   |   Sumber: Google Sheets`, 14, 19);
+
+  // Ringkasan statistik
+  const totalQty = DATA.reduce((a,s)=>a+(s.qty||0),0);
+  const totalGR  = DATA.reduce((a,s)=>a+(s.gr||0),0);
+  const totalSisa= Math.max(0, totalQty-totalGR);
+  const pctTotal = totalQty>0?Math.round(totalGR/totalQty*100):0;
+  const cntDone  = DATA.filter(s=>s.status==='done').length;
+  const cntPart  = DATA.filter(s=>s.status==='partial').length;
+  const cntWait  = DATA.filter(s=>s.status==='wait').length;
+
+  doc.setFillColor(248,250,252);
+  doc.rect(0,26,297,18,'F');
+  doc.setDrawColor(220,220,220);
+  doc.line(0,44,297,44);
+  const stats = [
+    [`Total Qty PO`, `${totalQty.toLocaleString('id-ID',{maximumFractionDigits:0})} ton`],
+    [`Total GR`, `${totalGR.toLocaleString('id-ID',{maximumFractionDigits:0})} ton`],
+    [`Sisa Bongkar`, `${totalSisa.toLocaleString('id-ID',{maximumFractionDigits:0})} ton`],
+    [`Realisasi`, `${pctTotal}%`],
+    [`Selesai`, `${cntDone} kapal`],
+    [`Sebagian`, `${cntPart} kapal`],
+    [`Belum`, `${cntWait} kapal`],
+  ];
+  stats.forEach((st,i)=>{
+    const x = 14 + i*40;
+    doc.setFontSize(6.5); doc.setTextColor(100,116,139); doc.setFont('helvetica','normal');
+    doc.text(st[0], x, 33);
+    doc.setFontSize(9); doc.setTextColor(15,23,42); doc.setFont('helvetica','bold');
+    doc.text(st[1], x, 41);
+  });
+
+  // Tabel utama
+  const head = [['Kapal','No. PO STO','Tgl. PO','Asal','Tujuan','Ekspeditur','ETA','Tgl. GI','Tgl. GR','Qty PO','GR','Sisa','%','Status']];
+  const body = [];
+  DATA.forEach(s => {
+    const st   = s.status==='done'?'Selesai':s.status==='partial'?'Sebagian':'Belum';
+    const sisa = Math.max(0,(s.qty||0)-(s.gr||0));
+    const p    = pct(s.gr,s.qty);
+    body.push([
+      s.name, s.nopo||'—', s.tglPO||'—',
+      (s.asal||'').replace(/^(GD |PEL |PKG )/,''),
+      (s.tujuan||'').replace(/^(GD |PEL |PKG )/,''),
+      s.ekspeditur||'—',
+      s.eta||'—', s.tglGI||'—', s.tglGR||'—',
+      (s.qty||0).toLocaleString('id-ID',{maximumFractionDigits:0}),
+      (s.gr||0).toLocaleString('id-ID',{maximumFractionDigits:0}),
+      sisa.toLocaleString('id-ID',{maximumFractionDigits:0}),
+      p+'%', st
+    ]);
+    (s.products||[]).forEach(pr => {
+      const isCurah = (pr.nama||'').toUpperCase().includes('CRH');
+      body.push([
+        '   └ '+(pr.nama||'')+(isCurah?' [CRH]':' [Inbag]'),
+        '','','','','','', pr.tglGI||'', pr.tglGR||'',
+        (pr.do||0).toLocaleString('id-ID',{maximumFractionDigits:0}),
+        (pr.gr||0).toLocaleString('id-ID',{maximumFractionDigits:0}),
+        Math.max(0,(pr.do||0)-(pr.gr||0)).toLocaleString('id-ID',{maximumFractionDigits:0}),
+        pct(pr.gr,pr.do)+'%', ''
+      ]);
+    });
+  });
+
+  doc.autoTable({
+    startY: 47,
+    head, body,
+    theme: 'striped',
+    styles: {
+      fontSize: 7, font:'helvetica', cellPadding:2.2,
+      textColor:[15,23,42], fillColor:[255,255,255],
+      lineColor:[226,232,240], lineWidth:0.25
+    },
+    headStyles: { fillColor:[0,122,104], textColor:[255,255,255], fontStyle:'bold', fontSize:7.5 },
+    alternateRowStyles: { fillColor:[248,250,252] },
+    columnStyles: {
+      0:{cellWidth:30}, 1:{cellWidth:20,font:'courier',fontSize:6},
+      2:{cellWidth:13}, 3:{cellWidth:20}, 4:{cellWidth:22}, 5:{cellWidth:22},
+      6:{cellWidth:13}, 7:{cellWidth:13}, 8:{cellWidth:13},
+      9:{cellWidth:12,halign:'right'}, 10:{cellWidth:12,halign:'right'},
+      11:{cellWidth:12,halign:'right'}, 12:{cellWidth:9,halign:'center'},
+      13:{cellWidth:14,halign:'center'}
+    },
+    didParseCell(data){
+      if(data.row.raw && String(data.row.raw[0]).startsWith('   └')){
+        data.cell.styles.textColor=[100,116,139]; data.cell.styles.fontSize=6;
+      }
+      if(data.column.index===13 && data.section==='body'){
+        const v=String(data.cell.raw);
+        if(v==='Selesai')  { data.cell.styles.textColor=[21,128,61]; data.cell.styles.fontStyle='bold'; }
+        if(v==='Sebagian') { data.cell.styles.textColor=[161,98,7];  data.cell.styles.fontStyle='bold'; }
+        if(v==='Belum')    { data.cell.styles.textColor=[185,28,28]; data.cell.styles.fontStyle='bold'; }
+      }
+      if(data.column.index===12 && data.section==='body'){
+        const n=parseInt(data.cell.raw)||0;
+        if(n>=100) data.cell.styles.textColor=[21,128,61];
+        else if(n>=50) data.cell.styles.textColor=[161,98,7];
+        else if(n>0) data.cell.styles.textColor=[185,28,28];
+      }
+    },
+    margin:{ left:14, right:14 },
+  });
+
+  // Footer
+  const pageCount = doc.internal.getNumberOfPages();
+  for(let i=1;i<=pageCount;i++){
+    doc.setPage(i);
+    doc.setFontSize(7); doc.setTextColor(148,163,184); doc.setFont('helvetica','normal');
+    doc.text(`Halaman ${i} / ${pageCount}`, 283, 205, {align:'right'});
+    doc.text('Dashboard Penerimaan Kapal — Lampung', 14, 205);
+  }
+
+  const ts2 = new Date().toLocaleDateString('id-ID',{day:'2-digit',month:'2-digit',year:'numeric'}).replace(/\//g,'-');
+  doc.save(`Rekap_Kapal_Lampung_${ts2}.pdf`);
+}
+
+// Auto-load on start
+loadData();
 </script>
 </body>
 </html>
